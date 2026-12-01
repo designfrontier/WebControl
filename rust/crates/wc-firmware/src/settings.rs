@@ -4,7 +4,8 @@
 use serde_json::Value;
 use wc_config::{FirmwareOption, Settings, Stored, python_str};
 
-use crate::number::{firmware_range, firmware_text, in_firmware_range};
+use crate::number::{firmware_range, firmware_text, in_firmware_range, read_float};
+use crate::planner::{FEED_FORWARD_KEY, PLANNER_KEYS};
 
 /// The firmware stores these as (unsigned) ints, so it truncates any fraction written to them.
 pub const INTEGER_KEYS: [u32; 4] = [9, 10, 11, 15];
@@ -50,11 +51,21 @@ pub fn firmware_key_value(value: &Value) -> String {
     format!("{number:>width$.prec$}", prec = precision as usize)
 }
 
-/// The `$key=` line that makes the firmware store the float32 nearest `value` (`number::firmware_text`).
+/// The `$key=` line that makes the firmware store the float32 nearest `value` (`number::firmware_text`), or for a
+/// planner key the value as typed.
 pub fn setting_line(key: u32, value: &Value) -> String {
     let fallback = firmware_key_value(value);
-    let text = stored_number(value).map_or_else(|| fallback.clone(), |number| firmware_text(key, number, &fallback));
+    let exact = |number| firmware_text(key, number, &fallback);
+    let text = stored_number(value)
+        .map_or_else(|| fallback.clone(), |number| typed_text(key, number).unwrap_or_else(|| exact(number)));
     format!("${key}={text}")
+}
+
+/// `$49=0.75`, not the `0.7499999` that reads exactly: a float32 step off is nothing to the planner.
+fn typed_text(key: u32, number: f64) -> Option<String> {
+    let text = format!("{number}");
+    let planner = PLANNER_KEYS.contains(&key) || key == FEED_FORWARD_KEY;
+    (planner && read_float(&text).is_some_and(|read| is_close(f64::from(read), number))).then_some(text)
 }
 
 /// The key a `$n=value` line writes.

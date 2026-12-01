@@ -25,7 +25,7 @@
     {"type": "rx", "line": "$47=25.00000000"},
     {"type": "rx", "line": "$48=0.05000000"},
     {"type": "rx", "line": "ok N6"},
-    {"type": "tx", "bytes": "N7 $48=0.009999998*106\n"},
+    {"type": "tx", "bytes": "N7 $48=0.01*83\n", "comment": "the planner keys go out as typed (spec/firmware.md §4)"},
     {"type": "rx", "line": "Change in setting, rewriting EEPROM"},
     {"type": "rx", "line": "ok N7"},
     {"type": "expect", "emitted": [{"command": "controllerMessage", "data": "Settings sync: $48 (plannerJunctionDeviation) was 0.05 on the controller"}], "settings": [{"section": "Maslow Settings", "key": "plannerJunctionDeviation", "value": "0.01"}]}

@@ -112,6 +112,8 @@ WebControl therefore writes each value as the shortest text `readFloat` turns in
 value: integers without a point, else the fewest fraction digits (up to nine significant) that read exactly, the
 digits closest to the value when several do (`2438.4` goes out as `2438.3998`, `0.28` as `0.280`). A PID value is
 first brought into its range. When no text reads exactly (beyond a 32-bit `long`), the closest one in range is sent.
+The planner keys `$47`-`$49` are the exception: they go out as typed (`$49=0.75`, not `0.7499999`), which the
+firmware stores one float32 step off; `$$` still compares equal at its precision.
 
 ### `$` writes with side effects
 
