@@ -3,7 +3,7 @@
 #   rust/scripts/release.sh [out-dir]    (default rust/target/release-assets)
 # writes webcontrol-rs-<version>-<arch>.tar.gz and the bare binary for aarch64 (the Pi) and x86_64, a .sha256 beside
 # each and one SHA256SUMS.
-# WC_FIRMWARE_HEX and WC_PLANNER_HEX name the 51.292 and 51.30 hexes (both required); WC_VERSION overrides the
+# WC_FIRMWARE_HEX and WC_PLANNER_HEX name the 51.292 and 51.31 hexes (both required); WC_VERSION overrides the
 # version from the tag or git describe.
 set -euo pipefail
 
@@ -12,7 +12,7 @@ repo="$(dirname "$rust")"
 arches=(aarch64 x86_64)
 targets="${CARGO_TARGET_DIR:-$rust/target}"
 pin="${WC_FIRMWARE_PIN:-$rust/firmware/holey-51.292.sha256}"
-planner_pin="${WC_PLANNER_PIN:-$rust/firmware/holey-51.30.sha256}"
+planner_pin="${WC_PLANNER_PIN:-$rust/firmware/holey-51.31.sha256}"
 out="${1:-$rust/target/release-assets}"
 
 fail() {
@@ -91,7 +91,7 @@ package() {
 version="$(release_version)"
 [[ "$version" =~ ^[0-9A-Za-z][0-9A-Za-z.+_-]*$ ]] || fail "\"$version\" is not a release version"
 check_firmware WC_FIRMWARE_HEX 51.292 "$pin"
-check_firmware WC_PLANNER_HEX 51.30 "$planner_pin"
+check_firmware WC_PLANNER_HEX 51.31 "$planner_pin"
 build
 for arch in "${arches[@]}"; do
   check_version "$(binary_for "$arch")"

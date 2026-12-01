@@ -30,7 +30,7 @@ fn the_corpus_is_sorted_by_name() {
 
 #[test]
 fn realtime_is_set_exactly_on_the_realtime_writes() {
-    let realtime_writes = ["!\n", "~\n"];
+    let realtime_writes = ["!\n", "~\n", "\u{b}"];
     Transcript::corpus().iter().flat_map(|(_, t)| t.events.clone()).for_each(|event| {
         if let Event::Tx { bytes, realtime, .. } = event {
             assert_eq!(realtime, realtime_writes.contains(&bytes.as_str()), "{bytes:?}");

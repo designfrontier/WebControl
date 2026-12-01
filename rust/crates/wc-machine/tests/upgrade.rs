@@ -55,13 +55,13 @@ fn target() -> Image {
 }
 
 fn planner() -> Image {
-    Image::new(&hex_of("planner 51.30 stand-in"))
+    Image::new(&hex_of("planner 51.31 stand-in"))
 }
 
 const PLANNER_CAPABILITIES: &str = "planner line-numbers accel-settings status-line feed-forward peak-error";
 
-fn planner_51_30(capabilities: Option<&str>) -> Build {
-    Build { version: "51.30".into(), capabilities: capabilities.map(String::from), ..Build::holey_51_292() }
+fn planner_51_31(capabilities: Option<&str>) -> Build {
+    Build { version: "51.31".into(), capabilities: capabilities.map(String::from), ..Build::holey_51_292() }
 }
 
 /// How the controller comes back from the flash of the target.
@@ -140,7 +140,7 @@ impl Avrdude {
                     (None, AfterUpgrade::OldFirmware) => Board::Alive,
                     (None, _) if image == planner() => {
                         let words = Some(PLANNER_CAPABILITIES).filter(|_| !self.planner_without_capabilities);
-                        sim.flash(planner_51_30(words).on_board(&banner));
+                        sim.flash(planner_51_31(words).on_board(&banner));
                         Board::Alive
                     }
                     (None, after) => {
@@ -748,38 +748,43 @@ fn a_port_that_opens_after_a_rollback_took_the_link_is_closed_again() {
 }
 
 #[test]
-fn the_planner_upgrade_flashes_51_30_and_waits_for_its_capabilities() {
+fn the_planner_upgrade_flashes_51_31_and_waits_for_its_capabilities() {
     let mut bench = Bench::owners();
     bench.take_written();
     assert_eq!(bench.upgrade_with("checkPlanner"), Stage::SelfTest, "{:?}", bench.view().log);
     let view = bench.view();
-    assert_eq!((view.target.as_str(), view.image_sha256), ("51.30", Some(planner().sha256)));
-    assert!(view.message.contains("51.30 is running"), "{}", view.message);
+    assert_eq!((view.target.as_str(), view.image_sha256), ("51.31", Some(planner().sha256)));
+    assert!(view.message.contains("51.31 is running"), "{}", view.message);
     assert_eq!(bench.avrdude.jobs, ["read simulator", "save", "write simulator target"]);
-    assert_eq!(bench.sim.build().version, "51.30");
+    assert_eq!(bench.sim.build().version, "51.31");
     let snapshot = bench.machine.snapshot();
     assert!(snapshot.planner && snapshot.feed_forward);
-    assert_eq!(snapshot.controller_firmware_version, 51.3);
+    assert_eq!(snapshot.controller_firmware_version, 51.31);
     assert!(bench.take_written().iter().any(|line| line.starts_with('N')), "the settings go back numbered");
 }
 
 #[test]
-fn the_planner_upgrade_is_open_to_51_292_and_refused_on_51_30() {
+fn the_planner_upgrade_is_open_to_51_292_and_51_30_and_refused_on_51_31() {
     let mut bench = Bench::on(Build::holey_51_292().on_board(OWNERS_BOARD));
     bench.act("checkPlanner");
     assert_eq!(bench.settle(&[Stage::Checking], 10_000), Stage::Ready, "{}", bench.view().message);
-    assert!(bench.view().message.contains("to 51.30"));
+    assert!(bench.view().message.contains("to 51.31"));
 
-    let mut bench = Bench::on(planner_51_30(Some(PLANNER_CAPABILITIES)).on_board(OWNERS_BOARD));
+    let earlier = Build { version: "51.30".into(), ..planner_51_31(Some(PLANNER_CAPABILITIES)) };
+    let mut bench = Bench::on(earlier.on_board(OWNERS_BOARD));
+    bench.act("checkPlanner");
+    assert_eq!(bench.settle(&[Stage::Checking], 10_000), Stage::Ready, "{}", bench.view().message);
+
+    let mut bench = Bench::on(planner_51_31(Some(PLANNER_CAPABILITIES)).on_board(OWNERS_BOARD));
     bench.act("checkPlanner");
     assert_eq!(bench.settle(&[Stage::Checking], 10_000), Stage::Blocked);
-    assert!(bench.view().message.contains("already runs 51.30"));
+    assert!(bench.view().message.contains("already runs 51.31"));
     assert_eq!(bench.upgrade(), Stage::SelfTest, "51.292 is still the way back: {:?}", bench.view().log);
     assert_eq!(bench.sim.build().version, "51.29");
 }
 
 #[test]
-fn a_51_30_without_the_planner_capability_is_rolled_back() {
+fn a_51_31_without_the_planner_capability_is_rolled_back() {
     let mut bench = Bench::owners();
     bench.avrdude.planner_without_capabilities = true;
     bench.act("checkPlanner");
@@ -797,7 +802,7 @@ fn a_build_without_the_planner_image_blocks_only_the_planner_upgrade() {
     let mut bench = Bench::with(machine, Build::holey_51_27().on_board(OWNERS_BOARD));
     bench.act("checkPlanner");
     assert_eq!(bench.settle(&[Stage::Checking], 10_000), Stage::Blocked);
-    assert!(bench.view().message.contains("no 51.30 image"), "{}", bench.view().message);
+    assert!(bench.view().message.contains("no 51.31 image"), "{}", bench.view().message);
     bench.act("check");
     assert_eq!(bench.settle(&[Stage::Checking], 10_000), Stage::Ready);
 }

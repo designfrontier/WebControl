@@ -8,6 +8,8 @@ pub const FEED_FORWARD_KEY: u32 = 49;
 pub const PLANNER_DEPTH: u32 = 15;
 /// Its `ok` means queued, so this one's means every move before it has finished.
 pub const DRAIN: &str = "G4 P0";
+/// A `feed-hold` build slows to a stop on its path until `~`; earlier builds trim it off the next line.
+pub const FEED_HOLD: u8 = 0x0B;
 
 /// The firmware runs the line only once every queued move has finished (`PROTOCOL.md`'s drain points).
 pub fn waits_for_moves(line: &str) -> bool {

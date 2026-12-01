@@ -158,7 +158,7 @@ fn the_simulators_avrdude_flashes_the_build_an_image_names() {
     assert_eq!(opener.sim().lock().unwrap().build().version, "51.29", "a real image is 51.292");
     flasher.write("simulator", &simulated_planner(), scratch);
     let planner = opener.sim().lock().unwrap().build().clone();
-    assert_eq!(planner.version, "51.30");
+    assert_eq!(planner.version, "51.31");
     assert!(planner.capabilities.as_deref().is_some_and(|words| words.starts_with("planner ")));
     let read_back = wc_firmware::image::rollback_image(&flasher.read("simulator", scratch).unwrap()).unwrap();
     flasher.write("simulator", &simulated_target(), scratch);
@@ -232,7 +232,7 @@ async fn the_rehearsal_upgrades_the_simulator_to_the_planner_and_back_to_51_292(
     step(&handle, "upgrade");
     assert_eq!(until(&handle, settled).await, Stage::SelfTest);
     let snapshot = handle.snapshot();
-    assert_eq!((snapshot.controller_firmware_version, snapshot.planner), (51.3, true));
+    assert_eq!((snapshot.controller_firmware_version, snapshot.planner), (51.31, true));
 
     step(&handle, "check");
     assert_eq!(until(&handle, |s| s == Stage::Ready || s == Stage::Blocked).await, Stage::Ready);

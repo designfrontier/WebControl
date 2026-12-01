@@ -176,15 +176,15 @@
       "type": "object",
       "required": ["type", "bytes"],
       "additionalProperties": false,
-      "description": "The next line the backend must have written, byte for byte, including trailing spaces and \\n.",
+      "description": "The next line the backend must have written, byte for byte, including trailing spaces and \\n, or the feed hold byte alone.",
       "properties": {
         "type": { "const": "tx" },
         "comment": { "$ref": "#/$defs/comment" },
-        "bytes": { "type": "string", "pattern": "^[ -~]*\\n$", "description": "Printable ASCII ending in one \\n: one line of the byte stream, however the backend split its writes." },
+        "bytes": { "type": "string", "pattern": "^([ -~]*\\n|\\u000b)$", "description": "Printable ASCII ending in one \\n: one line of the byte stream, however the backend split its writes. Or the feed hold, 0x0B, which goes alone." },
         "realtime": {
           "type": "boolean",
           "default": false,
-          "description": "True exactly when the write is a realtime command (! or ~) the firmware acts on outside its line buffer."
+          "description": "True exactly when the write is a realtime command (!, ~ or the feed hold) the firmware acts on outside its line buffer."
         },
         "timeout": { "type": "number", "exclusiveMinimum": 0, "description": "Overrides timing.txTimeout for this write." }
       }

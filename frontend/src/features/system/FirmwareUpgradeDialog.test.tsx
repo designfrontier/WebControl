@@ -52,13 +52,13 @@ describe("FirmwareUpgradeDialog", () => {
     expect(screen.getByRole("heading", { name: "Upgrade the controller firmware" })).toBeInTheDocument();
     expect(screen.getByText(/d7171d97f6ee/)).toBeInTheDocument();
     expect(panel().getByRole("status")).toHaveTextContent("checks the board and firmware before anything is written");
-    expect(screen.getByText(/planner firmware 51.30 is experimental/)).toHaveTextContent("51.292 is the way back");
+    expect(screen.getByText(/planner firmware 51.31 is experimental/)).toHaveTextContent("51.292 is the way back");
     expect(screen.getByRole("link", { name: "Help" })).toHaveAttribute(
       "href",
       "/help/Actions/Controller/upgradeHoleyFirmware.md",
     );
     await user.click(screen.getByRole("button", { name: "Upgrade to holey 51.292" }));
-    await user.click(screen.getByRole("button", { name: "Upgrade to planner firmware 51.30 (experimental)" }));
+    await user.click(screen.getByRole("button", { name: "Upgrade to planner firmware 51.31 (experimental)" }));
     expect(socket.actions()).toEqual([
       ["upgradeHoleyFirmware", "check", ""],
       ["upgradeHoleyFirmware", "checkPlanner", ""],
@@ -66,7 +66,7 @@ describe("FirmwareUpgradeDialog", () => {
   });
 
   it("checks the planner again, or starts over to pick 51.292, when it is blocked", async () => {
-    const blocked = upgrade({ target: "51.30", stage: "blocked", message: "The controller already runs 51.30." });
+    const blocked = upgrade({ target: "51.31", stage: "blocked", message: "The controller already runs 51.31." });
     const { user, socket } = renderDialog(blocked);
     await user.click(screen.getByRole("button", { name: "Check again" }));
     await user.click(screen.getByRole("button", { name: "Start over" }));

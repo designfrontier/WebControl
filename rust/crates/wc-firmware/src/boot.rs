@@ -6,7 +6,7 @@ pub const EEPROM_READ_FAIL: &str = "EEPROM read fail";
 const BOARD_BANNER: &str = "PCB v1.";
 /// A banner this long after the last one is a new boot, for a boot whose `ready` line was lost.
 pub const BOOT_BANNER_WINDOW_MS: u64 = 10_000;
-/// Every build talks at 57600 baud but the planner's 51.30, which talks at 115200.
+/// Every build talks at 57600 baud but the planner's 51.30 and 51.31, which talk at 115200.
 pub const BAUDS: [u32; 2] = [57600, 115200];
 
 /// The rate to try when `baud` brought nothing the firmware prints; anything unknown counts as 57600.
@@ -72,7 +72,7 @@ pub fn firmware_build(version: f64, rewrite_notice_seen: bool) -> Option<String>
     Some(version_text(version))
 }
 
-/// Only holey 51.292 and later (the planner's 51.30 too; custom firmware starts at 100) store Z limits (`$63`/`$64`);
+/// Only holey 51.292 and later (the planner's 51.30 and 51.31 too; custom firmware starts at 100) store Z limits (`$63`/`$64`);
 /// B17-B19 do nothing or corrupt `$43`/`$44` elsewhere.
 pub fn supports_z_limits(build: Option<&str>) -> bool {
     match build {

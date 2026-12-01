@@ -35,20 +35,20 @@ jobs:
       - run: npm run build
 
   firmware:
-    name: Holey 51.292 and planner 51.30 hexes from their tags, checked against their pins
+    name: Holey 51.292 and planner 51.31 hexes from their tags, checked against their pins
     # The compiler's output differs between build hosts, and the pinned digest was made on linux/arm64.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - run: bash rust/firmware/docker-build.sh "$RUNNER_TEMP/firmware"
-      - run: bash rust/firmware/docker-build.sh "$RUNNER_TEMP/firmware" 51.30
+      - run: bash rust/firmware/docker-build.sh "$RUNNER_TEMP/firmware" 51.31
       - uses: actions/upload-artifact@v7
         with:
           name: firmware-hex
           path: |
             ${{ runner.temp }}/firmware/holey-51.292.hex
-            ${{ runner.temp }}/firmware/holey-51.30.hex
+            ${{ runner.temp }}/firmware/holey-51.31.hex
           retention-days: 14
 
   rust:
@@ -125,12 +125,12 @@ jobs:
         run: cargo zigbuild --release --target aarch64-unknown-linux-gnu.2.36 -p wc-server
         env:
           WC_FIRMWARE_HEX: ${{ runner.temp }}/firmware/holey-51.292.hex
-          WC_PLANNER_HEX: ${{ runner.temp }}/firmware/holey-51.30.hex
+          WC_PLANNER_HEX: ${{ runner.temp }}/firmware/holey-51.31.hex
       - name: Cross-build for x86_64 Linux laptops (glibc 2.36), with both pinned firmware images embedded
         run: cargo zigbuild --release --target x86_64-unknown-linux-gnu.2.36 -p wc-server
         env:
           WC_FIRMWARE_HEX: ${{ runner.temp }}/firmware/holey-51.292.hex
-          WC_PLANNER_HEX: ${{ runner.temp }}/firmware/holey-51.30.hex
+          WC_PLANNER_HEX: ${{ runner.temp }}/firmware/holey-51.31.hex
       - uses: actions/upload-artifact@v7
         with:
           name: webcontrol-rs-aarch64

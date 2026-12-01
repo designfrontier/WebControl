@@ -9,7 +9,7 @@ grand_parent: Actions
 
 ### What each setting does
 
-All three are in Settings ▸ Maslow Settings, and appear only when the controller runs the planner firmware 51.30.
+All three are in Settings ▸ Maslow Settings, and appear only when the controller runs the planner firmware (51.30 or 51.31).
 
 * **Planner Acceleration (`$47`)**, mm/s², default 50: how fast the sled speeds up and slows down. Higher finishes
   jobs sooner, until the sled starts to swing and the chains bounce.
@@ -20,7 +20,7 @@ All three are in Settings ▸ Maslow Settings, and appear only when the controll
 
 ### What you need
 
-* The planner firmware flashed: Actions ▸ Upgrade to planner firmware 51.30 (see
+* The planner firmware flashed: Actions ▸ Upgrade to planner firmware 51.31 (see
   [Upgrade Holey Firmware](Actions/Controller/upgradeHoleyFirmware.md)).
 * Settings ▸ Display ▸ "Show line pacing in the run panel" on. The run panel then shows the position error (mean and
   max) and the max overshoot of each job.
@@ -61,6 +61,12 @@ most of it. On one machine, 0.8 measured about 0 overrun and 1.0 about 0.6 mm; t
 
 Leave it at 0.01 unless corners look rounded or slow. Raising it takes corners faster but rounds them more; lowering
 it makes corners sharper and slower.
+
+### Pause and `$47`
+
+On 51.31, Pause slows the sled to a stop on its path at the `$47` acceleration: about 0.4 mm and 0.07 s from
+800 mm/min at `$47` = 200, twice that at 100. Resume carries on from the same point. While paused this way, jogs and
+other moves are refused (they would run after the held moves); press Resume or Stop first.
 
 ### Where the values live
 

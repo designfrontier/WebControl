@@ -55,6 +55,7 @@ impl Machine {
         self.planner = false;
         self.feed_forward = false;
         self.peak_error = false;
+        self.feed_hold = false;
         self.controller.boot_deadline = Some(now + BOOT_WAIT);
         self.controller.buffering = self.settings.number("Maslow Settings", "bufferOn") != 0.0;
         self.job.controller_reset();
@@ -183,6 +184,7 @@ impl Machine {
         self.planner = false;
         self.feed_forward = false;
         self.peak_error = false;
+        self.feed_hold = false;
         self.rewrite_notice = false;
         self.job.controller_reset();
         self.bit = BitHeight::new();
@@ -364,6 +366,7 @@ impl Machine {
                 self.planner = false;
                 self.feed_forward = false;
                 self.peak_error = false;
+                self.feed_hold = false;
                 if let Some(version) = version {
                     self.upgrade_version(version, now, effects);
                 }
@@ -372,6 +375,7 @@ impl Machine {
                 self.planner = words.iter().any(|word| word == "planner");
                 self.feed_forward = words.iter().any(|word| word == "feed-forward");
                 self.peak_error = words.iter().any(|word| word == "peak-error");
+                self.feed_hold = words.iter().any(|word| word == "feed-hold");
                 effects.push(controller_message(line));
                 self.upgrade_capabilities(now, effects);
             }
@@ -447,6 +451,7 @@ impl Machine {
         controller.ready = false;
         controller.resync_after = Some(now + RESYNC_DELAY);
         controller.caught_up = false;
+        self.job.feed_held = false;
         self.probing = false;
         self.bit.lost();
         self.sled.lost();

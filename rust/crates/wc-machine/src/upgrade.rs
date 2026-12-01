@@ -1,4 +1,4 @@
-//! `upgradeHoleyFirmware`: the guided upgrade to 51.292 or the planner's 51.30, and its rollback
+//! `upgradeHoleyFirmware`: the guided upgrade to 51.292 or the planner's 51.31, and its rollback
 //! (`spec/firmware.md` C1-C9). The machine hands the port to avrdude through [`FirmwareJob`] effects and reads the results back as events.
 
 use std::time::Duration;
@@ -77,7 +77,7 @@ pub(crate) struct Upgrade {
     pub image: Option<Image>,
     pub planner_image: Option<Image>,
     target: Target,
-    /// 51.30 booted; its `Capabilities:` line must follow before the settings go back.
+    /// 51.31 booted; its `Capabilities:` line must follow before the settings go back.
     awaiting_capabilities: bool,
     stage: Stage,
     message: String,
@@ -276,7 +276,7 @@ impl Machine {
                 Some(image) if image.intact() => Ok(()),
                 _ => Err(format!(
                     "This build of webcontrol-rs carries no {} image, so it cannot upgrade. Install a build from CI, \
-                     which embeds the pinned 51.292 and 51.30 images.",
+                     which embeds the pinned 51.292 and 51.31 images.",
                     upgrade.target.build()
                 )),
             }
@@ -513,14 +513,14 @@ impl Machine {
         self.restore_settings(version);
     }
 
-    /// The `Capabilities:` line after 51.30's version: it must list `planner`.
+    /// The `Capabilities:` line after 51.31's version: it must list `planner`.
     pub(crate) fn upgrade_capabilities(&mut self, now: Duration, effects: &mut Vec<Effect>) {
         if self.upgrade.stage != Stage::Restarting || !std::mem::take(&mut self.upgrade.awaiting_capabilities) {
             return;
         }
         match self.planner {
             true => self.restore_settings(self.firmware_version),
-            false => self.post_flash_failed("51.30 booted without the planner capability.", now, effects),
+            false => self.post_flash_failed("51.31 booted without the planner capability.", now, effects),
         }
     }
 
@@ -571,7 +571,7 @@ impl Machine {
     pub(crate) fn upgrade_tick(&mut self, now: Duration, effects: &mut Vec<Effect>) {
         if self.upgrade.deadline.is_some_and(|deadline| now >= deadline) {
             let why = match self.upgrade.awaiting_capabilities {
-                true => "51.30 booted without the planner capability.",
+                true => "51.31 booted without the planner capability.",
                 false => "The controller did not answer B05 after the flash.",
             };
             self.post_flash_failed(why, now, effects);

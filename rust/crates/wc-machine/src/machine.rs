@@ -387,6 +387,8 @@ pub struct Machine {
     pub(crate) feed_forward: bool,
     /// The last B05 reply listed `peak-error`: `[PE:]` carries the peaks since the last report.
     pub(crate) peak_error: bool,
+    /// The last B05 reply listed `feed-hold`: Pause holds the moves the firmware has queued.
+    pub(crate) feed_hold: bool,
     pub(crate) rewrite_notice: bool,
     pub(crate) board: Option<String>,
     pub(crate) fake_servo: bool,
@@ -476,6 +478,7 @@ impl Machine {
             planner: false,
             feed_forward: false,
             peak_error: false,
+            feed_hold: false,
             rewrite_notice: false,
             board: None,
             fake_servo: false,

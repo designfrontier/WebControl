@@ -126,7 +126,7 @@ export const actionSpecs = {
   upgradeHoleyFirmware: idle("Flash the bundled holey firmware", {
     arg: actionArg.describe(
       'Python flashes the bundled hex and ignores it (the UI sends ""). webcontrol-rs runs the guided upgrade one ' +
-        'step per action: "check" (for 51.292) or "checkPlanner" (for the planner 51.30), then "upgrade", ' +
+        'step per action: "check" (for 51.292) or "checkPlanner" (for the planner 51.31), then "upgrade", ' +
         '"selfTest", "rollback" or "reset"; "" only alerts.',
     ),
   }),

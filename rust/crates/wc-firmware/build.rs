@@ -1,4 +1,4 @@
-//! Embeds the 51.292 hex named by `WC_FIRMWARE_HEX` and the planner 51.30 hex named by `WC_PLANNER_HEX` (CI builds
+//! Embeds the 51.292 hex named by `WC_FIRMWARE_HEX` and the planner 51.31 hex named by `WC_PLANNER_HEX` (CI builds
 //! both with `rust/firmware/build.sh`), refusing any file whose SHA-256 is not pinned, or one without the other.
 
 use std::path::Path;
@@ -30,8 +30,8 @@ fn embed(var: &str, version: &str) -> bool {
 
 fn main() {
     let holey = embed("WC_FIRMWARE_HEX", "51.292");
-    let planner = embed("WC_PLANNER_HEX", "51.30");
+    let planner = embed("WC_PLANNER_HEX", "51.31");
     if holey != planner {
-        panic!("WC_FIRMWARE_HEX and WC_PLANNER_HEX embed 51.292 and 51.30 together: set both or neither");
+        panic!("WC_FIRMWARE_HEX and WC_PLANNER_HEX embed 51.292 and 51.31 together: set both or neither");
     }
 }

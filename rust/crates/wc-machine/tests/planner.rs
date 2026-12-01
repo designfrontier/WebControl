@@ -1,12 +1,13 @@
-//! A planner build's line protocol beyond the transcripts: Pause and its `G4 P0`, an alarm resuming at the reported
-//! line, the lost-ack guards, and an `rs` for a line WebControl no longer holds.
+//! A planner build's line protocol beyond the transcripts: Pause and its `G4 P0` (a feed hold on 51.31), an alarm
+//! resuming at the reported line, the lost-ack guards, and an `rs` for a line WebControl no longer holds.
 
 mod rig;
 
 use rig::{Rig, alerts, pushed, settings, written};
 use serde_json::json;
-use wc_machine::Event;
 use wc_machine::files::{Gcode, Origin, Request};
+use wc_machine::{Effect, Event};
+use wc_protocol::main::PauseButton;
 
 const CAPABILITIES: &str = "Capabilities: planner line-numbers accel-settings status-line";
 const STILL: &str = "<Idle,MPos:0.00,0.00,0.00,WPos:0.000,0.000,0.000>";
@@ -265,4 +266,83 @@ fn play_a_file_or_a_line_change_forgets_the_stopped_line() {
     let gcode = Box::new(Gcode::parse("G0 X9\nG0 X8\n", &settings(&[])).unwrap());
     loaded.send(Event::Request { id: 2, request: Request::LoadGcode { gcode, file: None, origin: Origin::Edit } });
     assert_eq!(loaded.machine.snapshot().stopped_at, None, "an edit keeps the index but is another file");
+}
+
+const FEED_HOLD: &str =
+    "Capabilities: planner line-numbers accel-settings status-line feed-forward peak-error feed-hold";
+const HELD: &str = "<Pause,MPos:0.50,0.00,0.00,WPos:0.000,0.000,0.000>";
+
+/// A 51.31 job with N5 in flight when Pause holds it.
+fn held() -> Rig {
+    let mut rig = planner();
+    rig.rx("Firmware Version 51.31");
+    rig.rx(FEED_HOLD);
+    rig.machine.load_gcode("G1 X1 F600\nG1 X2\nG1 X3\n");
+    assert_eq!(written(&rig.act("startRun")), ["M110 N5", "N5 G1 X1 F600*52"]);
+    let pause = rig.act("pauseRun");
+    assert!(pause.contains(&Effect::Realtime(vec![0x0B])), "{pause:?}");
+    assert_eq!(written(&pause), [""], "the hold byte alone, no G4 P0");
+    rig
+}
+
+#[test]
+fn pause_holds_the_queued_moves_and_resume_goes_on_with_them() {
+    let mut rig = held();
+    assert_eq!(rig.machine.snapshot().upload_flag, 2);
+    assert_eq!(rig.machine.snapshot().pause_button, PauseButton::Resume);
+    assert!(written(&rig.rx("ok")).is_empty(), "nothing streams while held");
+    rig.rx(HELD);
+    rig.advance(1100);
+    assert!(written(&rig.rx(&report(5, 1, 127))).is_empty(), "no acks while held: no lost ack");
+    let resume = written(&rig.act("resumeRun"));
+    assert_eq!(resume, ["~", "N6 G1 X2*100"], "no restart: the firmware kept its moves, and the file goes on");
+    assert_eq!(rig.machine.snapshot().upload_flag, 1);
+    assert_eq!(rig.machine.snapshot().pause_button, PauseButton::Pause);
+    rig.rx("ok");
+    assert!(written(&rig.rx(&report(5, 2, 127))).is_empty(), "the timeout counts from the ~");
+}
+
+#[test]
+fn a_move_while_held_is_refused_until_resume_or_stop() {
+    let mut rig = held();
+    let refused = rig.act("home");
+    assert!(alerts(&refused)[0].starts_with("The controller paused with other lines waiting"), "{refused:?}");
+    assert!(written(&refused).is_empty());
+    assert!(written(&rig.act("stopRun")).contains(&"!".to_string()));
+    assert_eq!(rig.machine.snapshot().upload_flag, 0);
+    rig.advance(300);
+    rig.rx(STILL);
+    assert!(alerts(&rig.act("home")).is_empty(), "Stop ends the hold");
+}
+
+#[test]
+fn an_m0_on_a_feed_hold_build_pauses_and_resumes_as_before() {
+    let mut rig = planner();
+    rig.rx("Firmware Version 51.31");
+    rig.rx(FEED_HOLD);
+    start(&mut rig, &["G1 X1 F600", "M0", "G1 X3"]);
+    ["ok", "ok N5"].iter().for_each(|line| {
+        rig.rx(line);
+    });
+    rig.rx("Maslow Paused");
+    assert_eq!(rig.machine.snapshot().pause_button, PauseButton::Resume);
+    assert_eq!(written(&rig.act("resumeRun")).first().map(String::as_str), Some("~"));
+    assert_eq!(rig.machine.snapshot().upload_flag, 1);
+}
+
+#[test]
+fn the_ack_timeout_counts_from_the_resume() {
+    let mut rig = planner();
+    rig.rx("Firmware Version 51.31");
+    rig.rx(FEED_HOLD);
+    let long = "G1 X100.123456 Y200.123456 Z-1.234567 F1000";
+    rig.machine.load_gcode(&format!("{long}\n{long}\n{long}\n{long}\n"));
+    rig.act("startRun");
+    rig.advance(100);
+    rig.act("pauseRun");
+    rig.rx("ok");
+    rig.advance(1100);
+    assert_eq!(written(&rig.act("resumeRun")), ["~"], "the ring is full");
+    rig.rx("ok");
+    assert!(written(&rig.rx(&report(0, 0, 127))).is_empty());
 }
