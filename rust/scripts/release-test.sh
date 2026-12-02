@@ -160,7 +160,7 @@ refuses_planner_firmware_off_its_pin() {
 refuses_without_the_planner_firmware() {
   reset
   stub "webcontrol-rs 1.2.3 (abc1234, contract 1)"
-  ! release WC_VERSION=1.2.3 WC_PLANNER_HEX= 2> "$work/err" && grep -q "WC_PLANNER_HEX must name the 51.30" "$work/err"
+  ! release WC_VERSION=1.2.3 WC_PLANNER_HEX= 2> "$work/err" && grep -q "WC_PLANNER_HEX must name the 51.31" "$work/err"
 }
 
 archives_files_as_root() {
@@ -191,7 +191,7 @@ the_real_planner_pin_is_the_default() {
   ! env -u WC_PLANNER_PIN WC_SKIP_BUILD=1 CARGO_TARGET_DIR="$work/target" WC_FIRMWARE_HEX="$work/fw.hex" \
     WC_FIRMWARE_PIN="$work/fw.sha256" WC_PLANNER_HEX="$work/planner.hex" WC_VERSION=1.2.3 \
     bash "$here/release.sh" "$work/out" 2> "$work/err" &&
-    grep -q "$(cat "$repo/rust/firmware/holey-51.30.sha256")" "$work/err"
+    grep -q "$(cat "$repo/rust/firmware/holey-51.31.sha256")" "$work/err"
 }
 
 refuses_a_version_unfit_for_a_file_name() {
@@ -216,7 +216,7 @@ check "refuses a planner hex off its pinned SHA-256" refuses_planner_firmware_of
 check "refuses to package without the planner hex" refuses_without_the_planner_firmware
 check "archives every file as root, not the build user" archives_files_as_root
 check "checks the hex against rust/firmware/holey-51.292.sha256 by default" the_real_pin_is_the_default
-check "checks the planner hex against rust/firmware/holey-51.30.sha256 by default" the_real_planner_pin_is_the_default
+check "checks the planner hex against rust/firmware/holey-51.31.sha256 by default" the_real_planner_pin_is_the_default
 check "refuses a version that is not fit for a file name" refuses_a_version_unfit_for_a_file_name
 
 if [ "$failures" != 0 ]; then

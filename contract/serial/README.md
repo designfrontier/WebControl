@@ -111,10 +111,11 @@ Every event has a `type` and may have a `comment`, which runners ignore.
 `tx.bytes` is one line of the byte stream the backend writes, byte for byte, including trailing spaces and the
 `\n` (most lines end in two spaces: the file loader's and the sender's). Write boundaries don't matter: the
 controller sees only bytes, so the runner joins writes and cuts after each `\n`; a line left without its `\n` at the
-end fails. It is printable ASCII (`^[ -~]*\n$`), which is all the backend ever sends. `realtime: true` marks the realtime commands `!` (stop) and `~` (resume), which
-the firmware acts on as soon as it reads them, outside its line buffer and its 126-byte accounting; it is set
-exactly when the write is `!` or `~` (today written as `!\n` and `~\n`). Every other write goes through the
-buffer.
+end fails. It is printable ASCII (`^[ -~]*\n$`), which is all the backend ever sends but one byte: a `feed-hold`
+build's hold, 0x0B (`"\u000b"`), goes alone and the runner cuts after it too. `realtime: true` marks the realtime
+commands `!` (stop), `~` (resume) and the hold, which the firmware acts on as soon as it reads them, outside its line
+buffer and its 126-byte accounting; it is set exactly when the write is one of them (`!\n`, `~\n`, 0x0B). Every
+other write goes through the buffer.
 
 `expect`:
 
@@ -246,6 +247,7 @@ the backend had been quiet for `quiet` seconds, one line per settle.
 | `planner_feed_forward_written_to_a_build_that_lists_it` | A `B05` listing `feed-forward`: `$$` lists `$49`, and Planner Feed-Forward saves as a numbered `$49` |
 | `planner_feed_forward_never_reaches_a_build_without_it` | A planner build without `feed-forward` (c77bd97): Maslow Settings refuses Planner Feed-Forward and a typed `$49` is dropped |
 | `planner_51_30_connects_as_a_later_holey_build` | A `B05` of `51.30`: numbered by its capabilities, its build reads `51.30`, and Set Max writes a numbered `$63` |
+| `planner_51_31_feed_hold_pauses_and_resumes` | A `B05` of `51.31` listing `feed-hold` (its build reads `51.31`): Pause writes 0x0B alone instead of `G4 P0`, the lines in flight are still acked, no resend while held, and Resume writes `~` and streams on with no restart |
 | `planner_peak_error_reports_overshoot_in_pe_job` | A `B05` listing `peak-error`: the four peaks after `queued` give the job's max error, and `PE JOB` logs `max_ahead_mm` and `overshoots` |
 | `real_*` | the owner's real jobs, with the controller's recorded replies ("Real jobs" below) |
 

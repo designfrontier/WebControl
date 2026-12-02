@@ -112,6 +112,8 @@ WebControl therefore writes each value as the shortest text `readFloat` turns in
 value: integers without a point, else the fewest fraction digits (up to nine significant) that read exactly, the
 digits closest to the value when several do (`2438.4` goes out as `2438.3998`, `0.28` as `0.280`). A PID value is
 first brought into its range. When no text reads exactly (beyond a 32-bit `long`), the closest one in range is sent.
+The planner keys `$47`-`$49` are the exception: they go out as typed (`$49=0.75`, not `0.7499999`), which the
+firmware stores one float32 step off; `$$` still compares equal at its precision.
 
 ### `$` writes with side effects
 
@@ -254,6 +256,15 @@ and 115200 baud). `rust/firmware/build.sh <out> 51.30` builds it and `holey-51.3
 build, which every WebControl build embeds beside 51.292. The compiler's output differs between hosts: the same
 source and packages built natively on macOS give a hex 6 bytes longer (SHA-256 8ffd2624...), the one first flashed on
 the owner's machine.
+
+51.31 (designfrontier/Firmware d395470 on branch `feed-hold`, to be tagged `v51.31`) adds a feed hold and lists
+`feed-hold` last in the capabilities line. Byte 0x0B is realtime, like `!` and `~`, and gets no reply: the planner
+slows along its path at `$47` to a stop, mid-move if need be (about 0.4 mm and 0.07 s from 800 mm/min at
+`$47=200`), keeping the queue, the ring, the line numbers and Z where they are, and the status report reads
+`<Pause,...>`. Lines still queue while held, but no `ok` may come for as long as the hold lasts. `~` accelerates back
+onto the planned profile from the point it stopped; `!` or any other stop ends the hold. Older builds trim a 0x0B
+between lines as whitespace. With no hold its motion is 51.30's tick for tick. `rust/firmware/build.sh <out> 51.31`
+builds it and `holey-51.31.sha256` pins it; it replaces 51.30 as the embedded planner image.
 
 ## Implications
 
@@ -455,8 +466,9 @@ the owner's machine.
 ### C. One-click firmware upgrade
 
 The wizard offers two targets: holey 51.292 (`check`), the default and the way back, and the experimental planner
-51.30 (`checkPlanner`), from 51.27, 51.28 and any 51.29x, refused over 51.30 itself. Both images are pinned and
-embedded; a build that embeds one must embed the other. 51.30 connects at 115200 through the baud fallback (section 1).
+51.31 (`checkPlanner`), from 51.27, 51.28, any 51.29x and 51.30, refused over 51.31 itself. Both images are pinned and
+embedded; a build that embeds one must embed the other. 51.30 and 51.31 connect at 115200 through the baud fallback
+(section 1).
 
 1. **Pre-flight:** machine idle; capture the boot banner, B05, `$$` and the B10 chain lengths. Block (or require
    explicit acknowledgement) for a `PCB v1.6 TLE9201` banner, TLE5206 or an unknown board; warn about 51.292's
@@ -466,7 +478,7 @@ embedded; a build that embeds one must embed the other. 51.30 connects at 115200
    the v51.292 tag.
 4. **Flash:** `!`, close the port, block reconnects, run avrdude with verify, retry once on a sync failure.
 5. **Post-flash:** the banner's driver and PCB must match pre-flight (else roll back); B05 must report `51.29`
-   (`51.30` then a `Capabilities:` line listing `planner`, for the planner upgrade); expect `EEPROM read fail`.
+   (`51.31` then a `Capabilities:` line listing `planner`, for the planner upgrade); expect `EEPROM read fail`.
 6. **Settings migration:** read `$$`, then push the complete set, including `$18` = 12.6 for the stock Z motor,
    `$9`, `$28`, `$36` and an explicit `$17`; set `$63`/`$64` on 51.292+; never send `$60`/`$61` on 51.291; skip a
    `$38` the `$$` shows already held. A `$38` written here (the factory value is 1) restarts the controller as B2
@@ -496,7 +508,7 @@ did, which the stock and holey transcripts pin.
    and fewer than 15 queued, the lines not acked go again from the oldest; duplicates are only acked. Not while the
    firmware holds a pause or a tool change, or while the oldest copy waits for the queue (an `M`, `S`, `B` or `$`
    line, `G4`, `G10`, `G38`, or a Z move without a Z axis) and moves are queued or the report names it as running.
-5. **Motion ended:** the file's end, and a Pause, send `G4 P0`; the job ends (its time, `PACING JOB END`, the queue's
+5. **Motion ended:** the file's end, and a Pause without `feed-hold`, send `G4 P0`; the job ends (its time, `PACING JOB END`, the queue's
    next file and the park after it) only at its `ok`. A tool change needs none: an `M6` drains the queue itself.
 6. **Lines:** the viewer's and the control screen's current line is the `[PE:]` report's `line`. After an alarm or a lost link the job
    resumes at it; Stop leaves the job's index there, so Play restarts from the line that was running.
@@ -511,5 +523,11 @@ did, which the stock and holey transcripts pin.
    so an overshoot after the setpoint stops counts) and `overshoots` (reports over 0.2 mm ahead). The run panel shows
    "overshoot max X mm" after the error figures.
 9. **Rollback:** Upgrade Holey Firmware's 51.292 target accepts a 51.29 that lists `planner`, and any holey version
-   above 51.29 and below 100 (51.30), so it can put 51.292 back. A 51.29 without `planner` is refused as already
-   current. Its 51.30 target (C) moves a 51.29 planner build on to 51.30.
+   above 51.29 and below 100 (51.30, 51.31), so it can put 51.292 back. A 51.29 without `planner` is refused as
+   already current. Its 51.31 target (C) moves a 51.29 planner build or 51.30 on to 51.31.
+10. **Feed hold:** with `feed-hold` listed, Pause during streaming writes 0x0B and stops streaming; the run state,
+   the Resume button and the LED are as for any Pause. Resume writes `~` and streams on from the next line, with no
+   restart, since the firmware kept its moves. While held, the lost-ack resend (4) waits, and counts its second from
+   the `~`; the manual commands (jogs, Z, macros, Go to line) are refused, because their lines would run after the
+   held moves. Stop, an alarm or a lost link end the hold, and a job resumes from them as before. M0, M1 and tool
+   changes pause and resume as before.

@@ -11,6 +11,8 @@ pub const STEP_MS: u64 = 10;
 const IDLE_LIMIT_MS: u64 = 10_000;
 const PRELUDE_ROUNDS: usize = 1_000;
 const PLANNER_CAPABILITIES: &str = "Capabilities: planner line-numbers accel-settings status-line";
+/// `wc_firmware::planner::FEED_HOLD`.
+const FEED_HOLD: u8 = 0x0B;
 
 /// A planner host's `N<n> <line>*<sum>` as its number and line.
 fn unframed(line: &str) -> Option<(&str, &str)> {
@@ -110,7 +112,8 @@ impl<B: SerialBackend> Replay<'_, B> {
 
     fn collect(&mut self) {
         self.partial.extend(self.backend.take_written());
-        while let Some(end) = self.partial.iter().position(|&b| b == b'\n') {
+        // A feed hold goes as its byte alone, with no `\n`.
+        while let Some(end) = self.partial.iter().position(|&b| b == b'\n' || b == FEED_HOLD) {
             let line: Vec<u8> = self.partial.drain(..=end).collect();
             self.lines.push_back((String::from_utf8_lossy(&line).into_owned(), self.now));
         }

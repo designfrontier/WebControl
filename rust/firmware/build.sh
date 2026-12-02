@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Builds a holey application hex (51.292 by default, 51.27, or the planner 51.30) from its pinned commit and checks
+# Builds a holey application hex (51.292 by default, 51.27, or the planner 51.30 or 51.31) from its pinned commit and checks
 # it against holey-<version>.sha256. Usage: build.sh <out.hex> [version]. Needs git, python3 and network; PlatformIO in a venv.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-out="${1:?usage: build.sh <out.hex> [51.292|51.27|51.30]}"
+out="${1:?usage: build.sh <out.hex> [51.292|51.27|51.30|51.31]}"
 version="${2:-51.292}"
 case "$version" in
   51.292) repo=https://github.com/Orob-Maslow/Firmware.git commit=0064955de1bc0ea6a186e1e124bbdd5534890d17 ;;
@@ -12,7 +12,9 @@ case "$version" in
   51.27) repo=https://github.com/madgrizzle/Firmware.git commit=950fb23396171cbd456c2d4149455cc45f5e6bc3 ;;
   # Tag v51.30: the planner firmware.
   51.30) repo=https://github.com/designfrontier/Firmware.git commit=3fbb316b3498a82b71d784860cd3d599472bacd5 ;;
-  *) echo "no pinned holey $version; use 51.292, 51.27 or 51.30" >&2; exit 2 ;;
+  # Tag v51.31: the planner firmware with feed hold.
+  51.31) repo=https://github.com/designfrontier/Firmware.git commit=d39547098d230fc30056e3b3b5822eb0f4b44e1a ;;
+  *) echo "no pinned holey $version; use 51.292, 51.27, 51.30 or 51.31" >&2; exit 2 ;;
 esac
 platformio_version=6.1.16
 atmelavr_version=4.2.0

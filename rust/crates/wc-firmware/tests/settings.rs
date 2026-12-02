@@ -59,6 +59,17 @@ fn values_are_written_the_way_config_firmware_key_value_prints_them() {
 }
 
 #[test]
+fn planner_keys_go_out_as_typed_and_match_what_the_firmware_prints_back() {
+    assert_eq!(setting_line(49, &json!("0.75")), "$49=0.75");
+    assert_eq!(setting_line(48, &json!(0.01)), "$48=0.01");
+    assert_eq!(setting_line(47, &json!("200")), "$47=200");
+    assert_eq!(setting_line(27, &json!(0.28)), "$27=0.280", "other keys keep the text that reads exactly");
+    let stored = wc_firmware::number::read_float("0.75").map(f64::from).unwrap();
+    let printed = parse_setting_reply(&format!("$49={stored:.8}")).unwrap().1;
+    assert!(values_match(49, &json!("0.75"), printed), "{printed}");
+}
+
+#[test]
 fn a_dollar_reply_is_read_like_config_received_setting() {
     assert_eq!(parse_setting_reply("$3=478.00000000"), Some((3, 478.0)));
     assert_eq!(parse_setting_reply("$45=  0.00000517 (chain stretch)"), Some((45, 0.00000517)));
@@ -146,7 +157,7 @@ fn a_boot_pushes_every_known_setting_in_key_order() {
             "$46=97.9",
             // The machine sends these only to a planner build, $49 only to one with feed-forward (`link.rs`, `send_queued`).
             "$47=50",
-            "$48=0.009999998",
+            "$48=0.01",
             "$49=0",
         ]
     );

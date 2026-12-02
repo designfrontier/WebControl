@@ -121,10 +121,10 @@ pub fn simulated_target() -> Image {
     Image::new(&simulated_hex(&format!("{SIM_MARKER}|51.29|7|1|")))
 }
 
-/// The planner 51.30 for `--simulate`, with its B05 capabilities.
+/// The planner 51.31 for `--simulate`, with its B05 capabilities.
 pub fn simulated_planner() -> Image {
-    let words = "planner line-numbers accel-settings status-line feed-forward peak-error";
-    Image::new(&simulated_hex(&format!("{SIM_MARKER}|51.30|7|1|{words}")))
+    let words = "planner line-numbers accel-settings status-line feed-forward peak-error feed-hold";
+    Image::new(&simulated_hex(&format!("{SIM_MARKER}|51.31|7|1|{words}")))
 }
 
 /// avrdude for `--simulate`: a read-back names the running build, and a flash loads the build an image names.

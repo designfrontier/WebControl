@@ -63,6 +63,11 @@ impl Numbered {
         self.synced = false;
     }
 
+    /// Acks stop while the firmware holds its moves, so the timeout counts from the `~`.
+    pub fn resumed(&mut self, now: Duration) {
+        self.last_heard = now;
+    }
+
     /// A job starts: the next line goes after an `M110`.
     pub fn renumber(&mut self) {
         self.synced = false;
@@ -243,7 +248,7 @@ impl Machine {
             let drains = waits_for_moves(&line.text) || (manual_z && line.text.contains('Z'));
             drains && (planned.queued > 0 || planned.line == line.number)
         });
-        let waiting = self.job.firmware_paused || self.job.manual_z.is_some() || busy;
+        let waiting = self.job.firmware_paused || self.job.feed_held || self.job.manual_z.is_some() || busy;
         !self.controller.accounting.is_empty()
             && now.saturating_sub(self.controller.numbered.last_heard) >= ACK_TIMEOUT
             && space == EMPTY_RING

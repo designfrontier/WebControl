@@ -25,7 +25,7 @@ const SLACK_CONFIRM = "The chains are slack and the sled is supported, so the mo
 
 const busy = (title: string): StageView => ({ title, busy: true, buttons: [] });
 
-export const PLANNER_TARGET = "51.30";
+export const PLANNER_TARGET = "51.31";
 
 const checkAgain = (upgrade: FirmwareUpgrade): StepButton => ({
   step: upgrade.target === PLANNER_TARGET ? "checkPlanner" : "check",

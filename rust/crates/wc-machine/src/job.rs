@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 use wc_config::python_float;
-use wc_firmware::planner::DRAIN;
+use wc_firmware::planner::{DRAIN, FEED_HOLD};
 use wc_firmware::settings::reinitialises_axes;
 use wc_gcode::firmware_gcode::{only_pauses, only_selects_tool, pauses_firmware, tool_change_line};
 use wc_gcode::position::{Position, line_target, word};
@@ -61,6 +61,8 @@ pub(crate) struct Job {
     pub flow: Flow,
     /// `Maslow Paused`: the firmware runs nothing until `~`.
     pub firmware_paused: bool,
+    /// Pause sent [`FEED_HOLD`]: the firmware keeps its queued moves, and only `~` goes on with them.
+    pub feed_held: bool,
     /// Job lines may be buffered behind the firmware's pause, so a jog must not release it.
     pub holds_job_lines: bool,
     /// The firmware waits for Z by hand; `true` when that is a tool change.
@@ -87,6 +89,7 @@ impl Default for Job {
         Job {
             flow: Flow::Idle,
             firmware_paused: false,
+            feed_held: false,
             holds_job_lines: false,
             manual_z: None,
             tool: 0,
@@ -107,6 +110,7 @@ impl Job {
     pub fn controller_reset(&mut self) {
         self.manual_z = self.manual_z.filter(|&tool_change| tool_change);
         self.firmware_paused = false;
+        self.feed_held = false;
         self.holds_job_lines = false;
         self.tool = 0;
         self.next_tool = 0;
@@ -149,6 +153,7 @@ impl Machine {
     }
 
     pub(crate) fn firmware_paused(&mut self, now: Duration, effects: &mut Vec<Effect>) {
+        self.end_feed_hold();
         self.hold_streaming();
         self.job.firmware_paused = true;
         effects.push(pause_button(PauseButton::Resume));
@@ -159,6 +164,7 @@ impl Machine {
 
     /// `Tool Change: Please insert tool N`: the firmware's word on the tool wins, as a Stop can flush an M6.
     pub(crate) fn tool_change_prompt(&mut self, line: &str, tool: Option<u32>, effects: &mut Vec<Effect>) {
+        self.end_feed_hold();
         self.job.manual_z = Some(true);
         self.job.tool_before_change = None;
         self.hold_streaming();
@@ -174,8 +180,14 @@ impl Machine {
 
     /// `$16=0`'s prompt to adjust Z by hand, which Resume confirms.
     pub(crate) fn manual_z_prompt(&mut self) {
+        self.end_feed_hold();
         self.job.manual_z = Some(self.job.manual_z.unwrap_or(false));
         self.job.paused_units = Some(self.units());
+    }
+
+    /// A pause the firmware ran itself (M0, a tool change, manual Z) replaces a feed hold: its Resume, not the hold's, applies.
+    fn end_feed_hold(&mut self) {
+        self.job.feed_held = false;
     }
 
     /// The firmware stopped itself and dropped the lines it held; a job resumes from the oldest of them.
@@ -307,7 +319,9 @@ impl Machine {
             self.queue_paused(effects);
         }
         if streaming {
-            if self.planner {
+            if self.feed_hold {
+                self.hold_feed(effects);
+            } else if self.planner {
                 self.queue([DRAIN.to_string()]);
             }
             self.job.flow = Flow::Paused;
@@ -319,9 +333,31 @@ impl Machine {
         None
     }
 
+    fn hold_feed(&mut self, effects: &mut Vec<Effect>) {
+        self.job.feed_held = true;
+        effects.push(Effect::Realtime(vec![FEED_HOLD]));
+        effects.push(Effect::Log("Sent: feed hold".into()));
+    }
+
+    /// `~` after a feed hold: the firmware goes on with the moves it kept, and streaming with the next line.
+    fn release_hold(&mut self, now: Duration, effects: &mut Vec<Effect>) -> Option<String> {
+        self.job.feed_held = false;
+        self.job.flow = Flow::Streaming;
+        self.job.paused_at = None;
+        self.job.paused_units = None;
+        self.controller.numbered.resumed(now);
+        self.release_firmware(now, effects);
+        effects.push(pause_button(PauseButton::Pause));
+        self.leds.set(Led::Pause, false);
+        None
+    }
+
     /// Releases the firmware, then, unless it only asked for Z by hand, returns to the file's position at safe height
     /// or higher, and lowers the bit only if it is still the bit that paused there.
     pub(crate) fn resume_run(&mut self, now: Duration, effects: &mut Vec<Effect>) -> Option<String> {
+        if self.job.feed_held {
+            return self.release_hold(now, effects);
+        }
         let tool_change = self.job.manual_z == Some(true);
         // An alarm stopped the firmware, so it no longer waits for Z: the job returns as from any other halt.
         let manual = self.job.manual_z == Some(false) && !self.alarm_held();
@@ -393,6 +429,7 @@ impl Machine {
         job.stopped_at = resume_at;
         job.manual_z = None;
         job.firmware_paused = false;
+        job.feed_held = false;
         job.holds_job_lines = false;
         // The `!` flushes an M6 the firmware never ran, so it still has the tool from before it.
         if let Some(tool) = job.tool_before_change.take() {
@@ -433,6 +470,7 @@ impl Machine {
     /// The link is gone mid-job: the controller's buffered lines are lost, so the job pauses at the oldest of them.
     pub(crate) fn pause_for_lost_link(&mut self, effects: &mut Vec<Effect>) {
         self.rewind_job(effects);
+        self.job.feed_held = false;
         self.job.flow = Flow::Paused;
         self.job.paused_at = None;
         self.job.paused_units = Some(self.units());

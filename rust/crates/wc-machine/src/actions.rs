@@ -112,6 +112,10 @@ impl Machine {
         if let Some(refusal) = gates::refusal(command, self.job.flow, self.job.manual_z.is_some()) {
             return effects.push(alert(refusal));
         }
+        // A move or a `$` line would queue behind the moves a feed hold keeps.
+        if self.job.feed_held && gates::gate(command) == gates::Gate::IdleOrPaused && command != "clearLogs" {
+            return effects.push(alert(JOB_LINES_HELD));
+        }
         if let Some(refusal) = self.alarm_refusal(command) {
             return effects.push(alert(refusal));
         }

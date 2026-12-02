@@ -44,7 +44,7 @@
     "title": "Sync Settings"
   },
   "Actions/Controller/tunePlannerFirmware.md": {
-    "sha256": "eb96d9290c93c9f4b9ba81093699b57f2172a861fcda67ae04f82788c4f09dd4",
+    "sha256": "c9e8d677d19d887b50fad603805cf8e32e8852de93270ff4e1e8ffc92a3da31d",
     "title": "Tune the Planner Firmware"
   },
   "Actions/Controller/upgradeCustomFirmware.md": {
@@ -52,7 +52,7 @@
     "title": "Upgrade Custom Firmware"
   },
   "Actions/Controller/upgradeHoleyFirmware.md": {
-    "sha256": "92a091df666869c314e61b92ea1cfcbb27505944c056cbd2f421173d0d8854fb",
+    "sha256": "d18c221d635d27a631dd008c52772d1915a9c350ae6f02d5efca46ae7562c33a",
     "title": "Upgrade Holey Firmware"
   },
   "Actions/Controller/upgradeStockFirmware.md": {
