@@ -12,7 +12,7 @@ case "$version" in
   51.27) repo=https://github.com/madgrizzle/Firmware.git commit=950fb23396171cbd456c2d4149455cc45f5e6bc3 ;;
   # Tag v51.30: the planner firmware.
   51.30) repo=https://github.com/designfrontier/Firmware.git commit=3fbb316b3498a82b71d784860cd3d599472bacd5 ;;
-  # The feed-hold commit, to be tagged v51.31; CI can fetch it only once it is pushed.
+  # Tag v51.31: the planner firmware with feed hold.
   51.31) repo=https://github.com/designfrontier/Firmware.git commit=d39547098d230fc30056e3b3b5822eb0f4b44e1a ;;
   *) echo "no pinned holey $version; use 51.292, 51.27, 51.30 or 51.31" >&2; exit 2 ;;
 esac
