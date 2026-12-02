@@ -303,6 +303,17 @@ fn pause_holds_the_queued_moves_and_resume_goes_on_with_them() {
 }
 
 #[test]
+fn a_tool_change_the_firmware_ran_during_a_hold_resumes_as_a_tool_change() {
+    let mut rig = held();
+    rig.rx("Tool Change: Please insert tool 2");
+    rig.rx("Maslow Paused");
+    assert!(rig.machine.snapshot().manual_z_axis_adjust);
+    rig.act("resumeRun");
+    assert!(!rig.machine.snapshot().manual_z_axis_adjust, "Resume finishes the tool change, not just the hold");
+    assert_eq!(rig.machine.snapshot().upload_flag, 1);
+}
+
+#[test]
 fn a_move_while_held_is_refused_until_resume_or_stop() {
     let mut rig = held();
     let refused = rig.act("home");

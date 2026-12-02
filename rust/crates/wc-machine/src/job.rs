@@ -153,6 +153,7 @@ impl Machine {
     }
 
     pub(crate) fn firmware_paused(&mut self, now: Duration, effects: &mut Vec<Effect>) {
+        self.end_feed_hold();
         self.hold_streaming();
         self.job.firmware_paused = true;
         effects.push(pause_button(PauseButton::Resume));
@@ -163,6 +164,7 @@ impl Machine {
 
     /// `Tool Change: Please insert tool N`: the firmware's word on the tool wins, as a Stop can flush an M6.
     pub(crate) fn tool_change_prompt(&mut self, line: &str, tool: Option<u32>, effects: &mut Vec<Effect>) {
+        self.end_feed_hold();
         self.job.manual_z = Some(true);
         self.job.tool_before_change = None;
         self.hold_streaming();
@@ -178,8 +180,14 @@ impl Machine {
 
     /// `$16=0`'s prompt to adjust Z by hand, which Resume confirms.
     pub(crate) fn manual_z_prompt(&mut self) {
+        self.end_feed_hold();
         self.job.manual_z = Some(self.job.manual_z.unwrap_or(false));
         self.job.paused_units = Some(self.units());
+    }
+
+    /// A pause the firmware ran itself (M0, a tool change, manual Z) replaces a feed hold: its Resume, not the hold's, applies.
+    fn end_feed_hold(&mut self) {
+        self.job.feed_held = false;
     }
 
     /// The firmware stopped itself and dropped the lines it held; a job resumes from the oldest of them.
