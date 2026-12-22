@@ -270,6 +270,78 @@ describe("Open gcode", () => {
     });
   });
 
+  describe("move", () => {
+    const afterMove = {
+      directories: [".", "jobs", "empty"],
+      files: [
+        { directory: ".", name: "part.nc" },
+        { directory: "empty", name: "leg.nc" },
+        { directory: "jobs", name: "arm.nc" },
+      ],
+    };
+    const setupMove = (move = recorder(200, afterMove), library = gcodeLibrary()) => {
+      const fetch = fakeFetch({ "/api/files/gcode": library, "POST /api/files/gcode/move": move.respond });
+      return { ...renderApp("/files/open", { fetch }), move };
+    };
+    const sent = (move: ReturnType<typeof recorder>) => move.calls.map((init) => JSON.parse(String(init?.body)));
+    const dialog = () => screen.getByRole("dialog", { name: "Move to another directory" });
+
+    it("moves the selected file into the chosen directory and shows it there", async () => {
+      const { user, move } = setupMove();
+      await user.click(await screen.findByRole("button", { name: "Move file" }));
+      expect(dialog()).toHaveTextContent("Move leg.nc out of jobs into:");
+      const into = within(dialog()).getByLabelText("Directory");
+      expect(
+        within(into)
+          .getAllByRole("option")
+          .map((option) => option.textContent),
+      ).toEqual(["Top level", "empty"]);
+      await user.selectOptions(into, "empty");
+      await user.click(within(dialog()).getByRole("button", { name: "Move" }));
+
+      expect(sent(move)).toEqual([{ path: "jobs/leg.nc", directory: "empty" }]);
+      expect(await screen.findByText("Moved leg.nc to empty.")).toHaveAttribute("role", "status");
+      expect(screen.getByLabelText("Directory")).toHaveValue("empty");
+      expect(screen.getByRole("radio", { name: "leg.nc" })).toBeChecked();
+    });
+
+    it("moves nothing when cancelled", async () => {
+      const { user, move } = setupMove();
+      await user.click(await screen.findByRole("button", { name: "Move file" }));
+      await user.click(within(dialog()).getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByRole("dialog", { name: "Move to another directory" })).not.toBeInTheDocument();
+      expect(move.calls).toEqual([]);
+    });
+
+    it("asks for a file first, and for somewhere to move it", async () => {
+      const { user, move } = setupMove(recorder(), gcodeLibrary({ directories: ["."], lastDirectory: "." }));
+      await user.click(await screen.findByRole("button", { name: "Move file" }));
+      expect(screen.getByRole("alert")).toHaveTextContent("Choose a file to move.");
+      await user.click(screen.getByRole("radio", { name: "part.nc" }));
+      await user.click(screen.getByRole("button", { name: "Move file" }));
+      expect(screen.getByRole("alert")).toHaveTextContent("There is no other directory to move it to.");
+      expect(move.calls).toEqual([]);
+    });
+
+    it("shows the server's reason for refusing", async () => {
+      const error = "empty already has a file named leg.nc.";
+      const { user } = setupMove(recorder(409, { error }));
+      await user.click(await screen.findByRole("button", { name: "Move file" }));
+      await user.click(within(dialog()).getByRole("button", { name: "Move" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(error);
+      expect(screen.getByRole("radio", { name: "leg.nc" })).toBeChecked();
+    });
+
+    it("falls back to its own message when the request fails", async () => {
+      const { user } = setupMove({ respond: () => Promise.reject(new TypeError("offline")) } as unknown as ReturnType<
+        typeof recorder
+      >);
+      await user.click(await screen.findByRole("button", { name: "Move file" }));
+      await user.click(within(dialog()).getByRole("button", { name: "Move" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Could not move leg.nc.");
+    });
+  });
+
   it("cancels back to the files screen", async () => {
     const { user } = setup();
     await user.click(await screen.findByRole("button", { name: "Cancel" }));

@@ -31,6 +31,14 @@ export const deleteGcode = (fetchImpl: Fetch, path: string) =>
     throw caught instanceof ApiError ? new FormRouteError(caught.status, caught.message, caught.body) : caught;
   });
 
+/** Rejects with a `FormRouteError`, so a refusal shows the server's reason. */
+export const moveGcode = (fetchImpl: Fetch, path: string, directory: string) =>
+  sendJson(fetchImpl, "POST", "/files/gcode/move", { path, directory }, libraryListingSchema).catch(
+    (caught: unknown) => {
+      throw caught instanceof ApiError ? new FormRouteError(caught.status, caught.message, caught.body) : caught;
+    },
+  );
+
 type FormValue = string | Blob | Blob[];
 
 /** A classic form route's failure; `reason` is the route's own explanation, when it sent a `formErrorSchema` body. */

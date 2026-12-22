@@ -62,6 +62,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/files/gcode", get(files::library))
         .route("/api/files/gcode/directories", post(files::new_directory))
         .route("/api/files/gcode/delete", post(files::delete))
+        .route("/api/files/gcode/move", post(files::move_file))
         .route("/api/files/gcode/loaded", get(files::loaded_gcode))
         .route("/api/files/gcode/text", get(files::text))
         .route("/api/files/gcode/custom", get(files::custom))

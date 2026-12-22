@@ -41,7 +41,7 @@ pub struct CreatedDirectory {
     pub files: Vec<LibraryFile>,
 }
 
-/// `POST /api/files/gcode/delete`: the listing after the delete.
+/// `POST /api/files/gcode/delete` and `/move`: the listing after the change.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct LibraryListing {
     pub directories: Vec<String>,
@@ -53,6 +53,14 @@ pub struct LibraryListing {
 #[serde(deny_unknown_fields)]
 pub struct GcodeDelete {
     pub path: String,
+}
+
+/// `POST /api/files/gcode/move` body: a file's library path and the directory to move it into.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GcodeFileMove {
+    pub path: String,
+    pub directory: String,
 }
 
 /// `GET /api/files/gcode/loaded`: `directory` is `None` when the file is outside the library.

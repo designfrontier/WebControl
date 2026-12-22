@@ -13,8 +13,8 @@ use wc_config::library::{LIBRARY_ROOT, Listing, directory_setting, list_library,
 use wc_machine::files::{GCODE_LOCKED, Gcode, Origin, Problem, Reply, Request as Ask};
 use wc_machine::{Event, MachineHandle};
 use wc_protocol::files::{
-    ApiError, CreatedDirectory, DirectoryRequest, GcodeDelete, GcodeText, Library, LibraryFile, LibraryListing,
-    LoadedGcode,
+    ApiError, CreatedDirectory, DirectoryRequest, GcodeDelete, GcodeFileMove, GcodeText, Library, LibraryFile,
+    LibraryListing, LoadedGcode,
 };
 use wc_protocol::viewer::LastRun;
 
@@ -28,6 +28,9 @@ const NO_PATH: &str = "Send {\"path\": \"<directory>/<file name>\"} or {\"path\"
 const DELETE_OUTSIDE: &str = "That path points outside the library.";
 const TOP_LEVEL: &str = "The top level of the library cannot be deleted.";
 const MISSING: &str = "No such file or directory in the gcode library.";
+const NO_MOVE: &str = "Send {\"path\": \"<directory>/<file name>\", \"directory\": \"<directory>\"}.";
+const NOT_A_FILE: &str = "Only a file can be moved.";
+const NO_DIRECTORY: &str = "No such directory in the gcode library.";
 
 pub(crate) fn files(listing: Listing) -> (Vec<String>, Vec<LibraryFile>) {
     let files = listing.files.into_iter().map(|f| LibraryFile { directory: f.directory, name: f.name }).collect();
@@ -108,6 +111,42 @@ pub(crate) async fn delete(State(state): State<AppState>, body: Bytes) -> Respon
         Err(_) => return api_error(StatusCode::NOT_FOUND, MISSING),
     };
     if let Err(error) = removed {
+        return api_error(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string());
+    }
+    let (directories, files) = files(list_library(&root));
+    Json(LibraryListing { directories, files }).into_response()
+}
+
+/// Moves a file into another directory of the library, unless it is in use or the name is taken there.
+pub(crate) async fn move_file(State(state): State<AppState>, body: Bytes) -> Response {
+    let Ok(GcodeFileMove { path, directory }) = serde_json::from_slice(&body) else {
+        return api_error(StatusCode::BAD_REQUEST, NO_MOVE);
+    };
+    let root = state.paths.gcode_dir();
+    let (Ok(source), Ok(into)) = (resolve_inside(&root, &[&path]), resolve_inside(&root, &[&directory])) else {
+        return api_error(StatusCode::BAD_REQUEST, DELETE_OUTSIDE);
+    };
+    match tokio::fs::symlink_metadata(&source).await {
+        Ok(found) if found.is_file() => {}
+        Ok(_) => return api_error(StatusCode::BAD_REQUEST, NOT_A_FILE),
+        Err(_) => return api_error(StatusCode::NOT_FOUND, MISSING),
+    }
+    if !list_library(&root).directories.contains(&directory) {
+        return api_error(StatusCode::NOT_FOUND, NO_DIRECTORY);
+    }
+    let name = source.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let target = into.join(&name);
+    if real(&target) == real(&source) {
+        return api_error(StatusCode::BAD_REQUEST, &format!("{path} is already in {directory}."));
+    }
+    if in_use(&state, &root).iter().any(|used| real(used) == real(&source)) {
+        let refusal = format!("{path} is the loaded gcode or a file in the job queue, so it stays where it is.");
+        return api_error(StatusCode::CONFLICT, &refusal);
+    }
+    if tokio::fs::symlink_metadata(&target).await.is_ok() {
+        return api_error(StatusCode::CONFLICT, &format!("{directory} already has a file named {name}."));
+    }
+    if let Err(error) = tokio::fs::rename(&source, &target).await {
         return api_error(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string());
     }
     let (directories, files) = files(list_library(&root));

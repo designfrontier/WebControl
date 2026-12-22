@@ -166,6 +166,79 @@ async fn a_delete_stays_inside_the_library_and_below_its_top_level() {
     }
 }
 
+#[tokio::test]
+async fn a_file_moves_into_another_directory_and_back_to_the_top_level() {
+    let server = Server::new();
+    server.write("gcode/part.nc", "G0 X0\n");
+    server.write("gcode/jobs/leg.nc", "G0 X0\n");
+    let reply = server.post_json("/api/files/gcode/move", json!({"path": "./part.nc", "directory": "jobs"})).await;
+    assert_eq!(reply.status, StatusCode::OK);
+    assert_eq!(
+        reply.json(),
+        json!({"directories": [".", "jobs"], "files": [{"directory": "jobs", "name": "leg.nc"}, {"directory": "jobs", "name": "part.nc"}]})
+    );
+    assert_eq!(std::fs::read_to_string(server.dir().join("gcode/jobs/part.nc")).unwrap(), "G0 X0\n");
+    let reply = server.post_json("/api/files/gcode/move", json!({"path": "jobs/leg.nc", "directory": "."})).await;
+    assert_eq!(reply.status, StatusCode::OK);
+    assert!(server.dir().join("gcode/leg.nc").is_file() && !server.dir().join("gcode/jobs/leg.nc").exists());
+}
+
+#[tokio::test]
+async fn a_move_is_refused_for_a_file_in_use_a_taken_name_or_where_it_already_is() {
+    let server = Server::new();
+    server.write("gcode/jobs/leg.nc", SQUARE);
+    server.write("gcode/queued/a.nc", SQUARE);
+    server.write("gcode/other/leg.nc", SQUARE);
+    server.write("gcode/other/b.nc", SQUARE);
+    assert_eq!(server.post_form("/openGCode", &[Part::Field("selectedGCode", "jobs/leg.nc")]).await.status, 200);
+    assert_eq!(server.post_json("/api/queue/add", json!({"file": "queued/a.nc"})).await.status, 200);
+    for path in ["jobs/leg.nc", "queued/a.nc"] {
+        let reply = server.post_json("/api/files/gcode/move", json!({"path": path, "directory": "."})).await;
+        assert_eq!(reply.status, StatusCode::CONFLICT, "{path}");
+        assert!(reply.json()["error"].as_str().unwrap().contains("the loaded gcode or a file in the job queue"));
+    }
+    let reply = server.post_json("/api/files/gcode/move", json!({"path": "other/leg.nc", "directory": "jobs"})).await;
+    assert_eq!(
+        (reply.status, reply.json()["error"].clone()),
+        (StatusCode::CONFLICT, json!("jobs already has a file named leg.nc."))
+    );
+    let reply = server.post_json("/api/files/gcode/move", json!({"path": "other/b.nc", "directory": "other"})).await;
+    assert_eq!(
+        (reply.status, reply.json()["error"].clone()),
+        (StatusCode::BAD_REQUEST, json!("other/b.nc is already in other."))
+    );
+    assert!(
+        ["jobs/leg.nc", "queued/a.nc", "other/leg.nc", "other/b.nc"].iter().all(|f| server
+            .dir()
+            .join("gcode")
+            .join(f)
+            .is_file())
+    );
+}
+
+#[tokio::test]
+async fn a_move_stays_inside_the_library_and_moves_only_files_into_its_directories() {
+    let server = Server::new();
+    server.write("precious.txt", "keep");
+    server.write("gcode/part.nc", "G0 X0\n");
+    server.write("gcode/jobs/deeper/arm.nc", "G0 X0\n");
+    for (path, directory, status) in [
+        ("../precious.txt", ".", StatusCode::BAD_REQUEST),
+        ("./part.nc", "..", StatusCode::BAD_REQUEST),
+        ("./part.nc", "/etc", StatusCode::BAD_REQUEST),
+        ("jobs", ".", StatusCode::BAD_REQUEST),
+        ("missing.nc", "jobs", StatusCode::NOT_FOUND),
+        ("./part.nc", "nowhere", StatusCode::NOT_FOUND),
+        ("./part.nc", "jobs/deeper", StatusCode::NOT_FOUND),
+    ] {
+        let reply = server.post_json("/api/files/gcode/move", json!({"path": path, "directory": directory})).await;
+        assert_eq!(reply.status, status, "{path} into {directory}");
+    }
+    assert!(server.dir().join("precious.txt").is_file() && server.dir().join("gcode/part.nc").is_file());
+    let reply = server.post_raw("/api/files/gcode/move", "application/json", br#"{"path": "./part.nc"}"#).await;
+    assert_eq!(reply.status, StatusCode::BAD_REQUEST);
+}
+
 /// Upstream #51: View/Edit G-code line N, Go to line N (which sends N - 1) and the Line readout are the same line.
 #[tokio::test]
 async fn go_to_line_n_shows_the_editors_line_n() {
