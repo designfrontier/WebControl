@@ -1,4 +1,4 @@
-//! The pure half of the one-click 51.292 or planner 51.31 upgrade (`spec/firmware.md` C): which boards and builds
+//! The pure half of the one-click 51.292 or planner 51.32 upgrade (`spec/firmware.md` C): which boards and builds
 //! may be upgraded, the avrdude command lines and how their output reads, and the settings the new firmware must be given.
 
 use serde_json::Value;
@@ -9,10 +9,10 @@ use crate::settings::{CUSTOM_FIRMWARE, Push, boot_push, setting_key, setting_lin
 pub const TARGET_BUILD: &str = "51.292";
 /// What B05 prints for every 51.29x build.
 pub const TARGET_REPORTED: f64 = 51.29;
-pub const PLANNER_BUILD: &str = "51.31";
-pub const PLANNER_REPORTED: f64 = 51.31;
-/// The planner build before the feed hold, which upgrades to 51.31.
-const EARLIER_PLANNER: f64 = 51.3;
+pub const PLANNER_BUILD: &str = "51.32";
+pub const PLANNER_REPORTED: f64 = 51.32;
+/// The planner builds before 51.32: 51.30, then 51.31 with the feed hold.
+const EARLIER_PLANNERS: [f64; 2] = [51.3, 51.31];
 
 /// The build the guided upgrade flashes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -103,7 +103,7 @@ fn same_version(a: f64, b: f64) -> bool {
 }
 
 /// Holey 51.27 and 51.28 share settings version 6; the upgrade starts from nothing else, bar a planner test build
-/// (a 51.29 listing `planner`, or a later holey build such as 51.30 or 51.31) going back to 51.292.
+/// (a 51.29 listing `planner`, or a later holey build such as 51.30, 51.31 or 51.32) going back to 51.292.
 pub fn check_version(version: f64, planner: bool) -> Result<(), String> {
     match version {
         v if [51.27, 51.28].iter().any(|from| same_version(v, *from)) => Ok(()),
@@ -119,14 +119,17 @@ pub fn reports_target(version: f64) -> bool {
     Target::Holey.reports(version)
 }
 
-/// 51.31 is reached from 51.27, 51.28, any 51.29x and 51.30, never from itself.
+/// 51.32 is reached from 51.27, 51.28, any 51.29x, 51.30 and 51.31, never from itself.
 pub fn check_planner_version(version: f64) -> Result<(), String> {
     match version {
-        v if [51.27, 51.28, TARGET_REPORTED, EARLIER_PLANNER].iter().any(|from| same_version(v, *from)) => Ok(()),
-        v if same_version(v, PLANNER_REPORTED) => Err("The controller already runs 51.31.".into()),
+        v if [51.27, 51.28, TARGET_REPORTED].iter().chain(&EARLIER_PLANNERS).any(|from| same_version(v, *from)) => {
+            Ok(())
+        }
+        v if same_version(v, PLANNER_REPORTED) => Err("The controller already runs 51.32.".into()),
         v if v <= 0.0 => Err("The controller never answered B05, so its firmware is unknown.".into()),
         v => Err(format!(
-            "Only holey 51.27, 51.28, 51.29x or the planner's 51.30 can be upgraded to 51.31; the controller reports {v}."
+            "Only holey 51.27, 51.28, 51.29x or the planner's 51.30 or 51.31 can be upgraded to 51.32; \
+             the controller reports {v}."
         )),
     }
 }

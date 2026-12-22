@@ -51,16 +51,17 @@ fn only_holey_51_27_and_51_28_are_upgraded() {
 }
 
 #[test]
-fn the_planner_51_31_is_reached_from_holey_builds_and_51_30_but_not_from_itself() {
-    [51.27, 51.28, 51.29, 51.3].iter().for_each(|v| assert_eq!(check_planner_version(*v), Ok(()), "{v}"));
-    assert!(check_planner_version(51.31).unwrap_err().contains("already runs 51.31"));
+fn the_planner_51_32_is_reached_from_holey_builds_and_earlier_planners_but_not_from_itself() {
+    [51.27, 51.28, 51.29, 51.3, 51.31].iter().for_each(|v| assert_eq!(check_planner_version(*v), Ok(()), "{v}"));
+    assert!(check_planner_version(51.32).unwrap_err().contains("already runs 51.32"));
+    assert!(check_planner_version(51.33).unwrap_err().contains("51.30 or 51.31"));
     assert!(check_planner_version(0.0).unwrap_err().contains("B05"));
     assert!(check_planner_version(100.0).unwrap_err().contains("100"));
-    assert_eq!(Target::Planner.check_version(51.29, true), Ok(()), "an older planner build moves on to 51.31");
-    assert_eq!(Target::Holey.check_version(51.31, true), Ok(()), "51.292 is the way back from 51.31");
-    assert!(Target::Planner.reports(51.31) && !Target::Planner.reports(51.3));
-    assert!(Target::Holey.reports(51.29) && !Target::Holey.reports(51.31));
-    assert_eq!((Target::Holey.build(), Target::Planner.build()), ("51.292", "51.31"));
+    assert_eq!(Target::Planner.check_version(51.29, true), Ok(()), "an older planner build moves on to 51.32");
+    assert_eq!(Target::Holey.check_version(51.32, true), Ok(()), "51.292 is the way back from 51.32");
+    assert!(Target::Planner.reports(51.32) && !Target::Planner.reports(51.31));
+    assert!(Target::Holey.reports(51.29) && !Target::Holey.reports(51.32));
+    assert_eq!((Target::Holey.build(), Target::Planner.build()), ("51.292", "51.32"));
 }
 
 #[test]
@@ -223,7 +224,7 @@ fn an_image_is_pinned_by_its_sha256() {
     let tampered = Image { hex: ":00000001FE\n".into(), ..image };
     assert!(!tampered.intact());
     assert_eq!(PINNED_SHA256.trim().len(), 64, "rust/firmware/holey-51.292.sha256 holds one digest");
-    assert_eq!(PLANNER_PINNED_SHA256.trim().len(), 64, "rust/firmware/holey-51.31.sha256 holds one digest");
+    assert_eq!(PLANNER_PINNED_SHA256.trim().len(), 64, "rust/firmware/holey-51.32.sha256 holds one digest");
 }
 
 #[test]
