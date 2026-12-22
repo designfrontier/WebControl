@@ -319,4 +319,47 @@ describe("createMachineStore", () => {
     store.dispatch({ type: "socket", status: "disconnected" });
     expect(listener).toHaveBeenCalledTimes(1);
   });
+
+  it("applies a burst of enqueued events at once, notifying once", () => {
+    const pending: (() => void)[] = [];
+    const store = createMachineStore(initialMachineState, (flush) => pending.push(flush));
+    const listener = vi.fn(() => store.getState().socket);
+    store.subscribe(listener);
+
+    (["connected", "disconnected", "connected"] as const).forEach((status) =>
+      store.enqueue({ type: "socket", status }),
+    );
+    expect(pending).toHaveLength(1);
+    expect(store.getState().socket).toBe("connecting");
+
+    pending.splice(0).forEach((flush) => flush());
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveReturnedWith("connected");
+
+    store.enqueue({ type: "socket", status: "disconnected" });
+    expect(pending).toHaveLength(1);
+  });
+
+  it("applies enqueued events before a dispatch, in order", () => {
+    const store = createMachineStore(initialMachineState, () => {});
+    const listener = vi.fn(() => store.getState().socket);
+    store.subscribe(listener);
+
+    store.enqueue({ type: "socket", status: "connected" });
+    store.dispatch({ type: "socket", status: "connecting" });
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveReturnedWith("connecting");
+  });
+
+  it("flushes enqueued events on the next animation frame by default", async () => {
+    const store = createMachineStore();
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    store.enqueue({ type: "socket", status: "connected" });
+    expect(listener).not.toHaveBeenCalled();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(store.getState().socket).toBe("connected");
+  });
 });

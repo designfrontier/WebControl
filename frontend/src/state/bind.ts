@@ -33,7 +33,7 @@ export const bindMachineStore = (
 
   const onMessage = (event: MachineMessage) => {
     pushedFields(event).forEach((field) => pushedSince.add(field));
-    store.dispatch(event);
+    store.enqueue(event);
   };
 
   const unsubscribers = [

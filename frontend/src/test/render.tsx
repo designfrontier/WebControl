@@ -30,7 +30,7 @@ export const renderWithProviders = (
   { route = "/", socket = createFakeSocket(), fetch = fakeFetch(), machine = {}, connect = true }: RenderOptions = {},
 ) => {
   const client = createClient(socket);
-  const store = createMachineStore({ ...initialMachineState, ...machine });
+  const store = createMachineStore({ ...initialMachineState, ...machine }, (notify) => notify());
   const user = userEvent.setup();
   const result = render(
     <StrictMode>

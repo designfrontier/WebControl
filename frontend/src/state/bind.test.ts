@@ -3,13 +3,13 @@ import { createClient } from "../socket/client";
 import { startupState } from "../test/fakeFetch";
 import { createFakeSocket } from "../test/fakeSocket";
 import { bindMachineStore } from "./bind";
-import { createMachineStore } from "./machine";
+import { createMachineStore, initialMachineState } from "./machine";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const setup = (loadStartup = vi.fn(() => Promise.resolve(startupState({ units: "INCHES" })))) => {
   const socket = createFakeSocket();
-  const store = createMachineStore();
+  const store = createMachineStore(initialMachineState, (flush) => flush());
   const unbind = bindMachineStore(store, createClient(socket), loadStartup);
   return { socket, store, unbind, loadStartup };
 };
@@ -31,7 +31,7 @@ describe("bindMachineStore", () => {
 
   it("syncs straight away when the socket is already connected", async () => {
     const socket = createFakeSocket({ connected: true });
-    const store = createMachineStore();
+    const store = createMachineStore(initialMachineState, (flush) => flush());
     bindMachineStore(store, createClient(socket), () => Promise.resolve(startupState({ unitsZ: "INCHES" })));
     await flush();
     expect(store.getState()).toMatchObject({ socket: "connected", unitsZ: "INCHES" });
@@ -135,7 +135,7 @@ describe("bindMachineStore", () => {
     socket.serverMessage("hostAddress", { hostAddress: "10.0.0.5:5000" });
     socket.serverMessage("connectionStatus", { status: "connected", port: "/dev/ttyACM0", fakeServoStatus: false });
 
-    const store = createMachineStore();
+    const store = createMachineStore(initialMachineState, (flush) => flush());
     bindMachineStore(store, client, () => Promise.resolve(startupState()));
     await flush();
 
