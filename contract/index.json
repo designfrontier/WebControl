@@ -1032,6 +1032,37 @@
       }
     },
     {
+      "method": "POST",
+      "path": "/api/files/gcode/move",
+      "family": "api",
+      "summary": "Move a gcode file into another library directory (Rust only)",
+      "body": {
+        "contentType": "application/json",
+        "schema": "schemas/http/post-api-files-gcode-move.request.json"
+      },
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": "schemas/http/post-api-files-gcode-move.200.json"
+        },
+        "400": {
+          "contentType": "application/json",
+          "description": "Outside the library, not a file, or already in that directory",
+          "schema": "schemas/http/post-api-files-gcode-move.400.json"
+        },
+        "404": {
+          "contentType": "application/json",
+          "description": "No such file or directory",
+          "schema": "schemas/http/post-api-files-gcode-move.404.json"
+        },
+        "409": {
+          "contentType": "application/json",
+          "description": "The loaded or a queued file, or that directory has a file of that name",
+          "schema": "schemas/http/post-api-files-gcode-move.409.json"
+        }
+      }
+    },
+    {
       "method": "GET",
       "path": "/api/files/gcode/loaded",
       "family": "api",

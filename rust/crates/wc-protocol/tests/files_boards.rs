@@ -3,8 +3,8 @@
 use serde_json::{Value, json};
 use wc_protocol::boards::{BoardDataUpdate, BoardUnits, CurrentBoard, Router};
 use wc_protocol::files::{
-    ApiError, ClassicResult, ClassicStatus, CreatedDirectory, DirectoryRequest, GcodeDelete, GcodeText, Library,
-    LibraryFile, LibraryListing, LoadedGcode, UpdateDirectories,
+    ApiError, ClassicResult, ClassicStatus, CreatedDirectory, DirectoryRequest, GcodeDelete, GcodeFileMove, GcodeText,
+    Library, LibraryFile, LibraryListing, LoadedGcode, UpdateDirectories,
 };
 use wc_protocol::main::GcodePositionMessage;
 use wc_protocol::{ClientEvent, Envelope, Frame};
@@ -49,6 +49,16 @@ fn a_delete_takes_one_path_and_answers_the_listing() {
     let delete: GcodeDelete = serde_json::from_value(json!({"path": "jobs/leg.nc"})).unwrap();
     assert_eq!(delete.path, "jobs/leg.nc");
     assert!(serde_json::from_value::<GcodeDelete>(json!({"path": "jobs", "x": 1})).is_err());
+}
+
+#[test]
+fn a_move_takes_a_path_and_a_directory_and_answers_the_listing() {
+    check("post-api-files-gcode-move.200", LibraryListing { directories: vec![".".into()], files: files() });
+    check("post-api-files-gcode-move.409", ApiError { error: "Taken".into() });
+    let moved: GcodeFileMove = serde_json::from_value(json!({"path": "./leg.nc", "directory": "jobs"})).unwrap();
+    assert_eq!((moved.path.as_str(), moved.directory.as_str()), ("./leg.nc", "jobs"));
+    assert!(serde_json::from_value::<GcodeFileMove>(json!({"path": "./leg.nc"})).is_err());
+    assert!(serde_json::from_value::<GcodeFileMove>(json!({"path": "a", "directory": "b", "x": 1})).is_err());
 }
 
 #[test]

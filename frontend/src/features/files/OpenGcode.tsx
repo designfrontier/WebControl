@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useClient, useFetch, useMachine } from "../../app/context";
 import { useCloseModal } from "../../app/modalHistory";
-import { deleteGcode, getGcodeLibrary, openGcode } from "./api";
+import { deleteGcode, getGcodeLibrary, moveGcode, openGcode } from "./api";
 import { GCODE_LOAD, useResource } from "./hooks";
 import { OpenFromLibrary } from "./LibraryForms";
 import { selectGcodeLocked } from "../../state/machine";
@@ -37,6 +37,7 @@ export const OpenGcode = () => {
               (await queueApi(fetchImpl).add(`${directory}/${name}`, skipBitChanges)).items.length
             }
             remove={(path) => deleteGcode(fetchImpl, path)}
+            move={(path, directory) => moveGcode(fetchImpl, path, directory)}
             enqueueOptions={
               <label className="field-inline">
                 <input

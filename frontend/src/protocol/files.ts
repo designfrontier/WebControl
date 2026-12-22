@@ -31,7 +31,7 @@ export type GcodeLibrary = z.infer<typeof gcodeLibrarySchema>;
 export const createdDirectorySchema = z.object({ ...listingShape, directory: z.string() });
 export type CreatedDirectory = z.infer<typeof createdDirectorySchema>;
 
-/** POST /api/files/gcode/delete: the listing after the delete. */
+/** POST /api/files/gcode/delete and /api/files/gcode/move: the listing after the change. */
 export const libraryListingSchema = z.object(listingShape);
 
 /** GET /api/files/gcode/loaded: directory is null when the file is outside the library. */
@@ -55,6 +55,12 @@ export const libraryPathField = z.string().describe('"<directory>/<file name>"; 
 
 /** POST /api/files/gcode/delete body: a file's library path, or a directory's name to delete it and all it holds. */
 export const gcodeDeleteSchema = z.object({ path: z.string() });
+
+/** POST /api/files/gcode/move body: a file's library path and the directory to move it into. */
+export const gcodeFileMoveSchema = z.object({
+  path: libraryPathField,
+  directory: z.string().describe('A directory of the library; "." is the top level.'),
+});
 
 /** Form bodies (multipart/form-data) of the classic gcode and import routes. */
 export const openGcodeFormSchema = z.object({ selectedGCode: libraryPathField });

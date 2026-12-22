@@ -6,10 +6,18 @@ import { LIBRARY_ROOT } from "../../protocol";
 import type { CreatedDirectory, Library, LibraryFile } from "../../protocol";
 import { useSubmit } from "./hooks";
 import type { SubmitOptions } from "./hooks";
-import { deletePrompt, fileNameProblem, filesIn, initialDirectory, initialFile, libraryPath } from "./library";
+import {
+  deletePrompt,
+  directoryLabel,
+  fileNameProblem,
+  filesIn,
+  initialDirectory,
+  initialFile,
+  libraryPath,
+} from "./library";
 import type { Doomed } from "./library";
 import type { Listing } from "./library";
-import { FormError, LibraryPicker, NewDirectoryForm } from "./ui";
+import { DirectorySelect, FormError, LibraryPicker, NewDirectoryForm } from "./ui";
 
 interface OpenProps {
   library: Library;
@@ -26,6 +34,8 @@ interface OpenProps {
   enqueueOptions?: ReactNode;
   /** Deletes a file's library path or a directory, resolving to the listing after it. */
   remove?: (path: string) => Promise<Listing>;
+  /** Moves a file's library path into another directory, resolving to the listing after it. */
+  move?: (path: string, directory: string) => Promise<Listing>;
 }
 
 /** Choose a file from a library (gcode or boards) and open it. */
@@ -39,15 +49,19 @@ export const OpenFromLibrary = ({
   enqueue,
   enqueueOptions,
   remove,
+  move,
 }: OpenProps) => {
   const [listing, setListing] = useState<Listing>(library);
   const [directory, setDirectory] = useState(() => initialDirectory(library));
   const [selected, setSelected] = useState(() => initialFile(library, initialDirectory(library)));
-  const [queued, setQueued] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [doomed, setDoomed] = useState<Doomed | null>(null);
+  const [moveTo, setMoveTo] = useState<string | null>(null);
   const { busy, error, setError, run } = useSubmit(submitOptions);
   const adding = useSubmit();
   const deleting = useSubmit();
+  const moving = useSubmit();
+  const otherDirectories = listing.directories.filter((name) => name !== directory);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -56,11 +70,11 @@ export const OpenFromLibrary = ({
   };
 
   const addToQueue = (add: (file: LibraryFile) => Promise<number>) => {
-    setQueued(null);
+    setNotice(null);
     if (!selected) return adding.setError("Choose a file to add.");
     return adding.run(async () => {
       const count = await add({ directory, name: selected });
-      setQueued(`Added ${selected} to the queue. The queue now has ${count} ${count === 1 ? "file" : "files"}.`);
+      setNotice(`Added ${selected} to the queue. The queue now has ${count} ${count === 1 ? "file" : "files"}.`);
     }, `Could not add ${selected} to the queue.`);
   };
 
@@ -79,6 +93,24 @@ export const OpenFromLibrary = ({
     }, `Could not delete ${label}.`);
   };
 
+  const askMove = () =>
+    !selected
+      ? moving.setError("Choose a file to move.")
+      : otherDirectories.length === 0
+        ? moving.setError("There is no other directory to move it to.")
+        : setMoveTo(otherDirectories[0]!);
+
+  const confirmMove = (shift: (path: string, into: string) => Promise<Listing>, name: string, into: string) => {
+    setMoveTo(null);
+    setNotice(null);
+    return moving.run(async () => {
+      setListing(await shift(libraryPath({ directory, name }), into));
+      setDirectory(into);
+      setSelected(name);
+      setNotice(`Moved ${name} to ${directoryLabel(into)}.`);
+    }, `Could not move ${name}.`);
+  };
+
   return (
     <form onSubmit={submit} noValidate>
       <LibraryPicker
@@ -92,7 +124,7 @@ export const OpenFromLibrary = ({
         onSelect={setSelected}
         legend={legend}
       />
-      <FormError message={error ?? adding.error ?? deleting.error} />
+      <FormError message={error ?? adding.error ?? deleting.error ?? moving.error} />
       {lockedReason && <p className="muted">{lockedReason}</p>}
       {enqueue && (
         <p className="muted">
@@ -111,6 +143,11 @@ export const OpenFromLibrary = ({
             {adding.busy ? "Adding…" : "Add to queue"}
           </button>
         )}
+        {move && (
+          <button type="button" disabled={busy || moving.busy} onClick={askMove}>
+            {moving.busy ? "Moving…" : "Move file"}
+          </button>
+        )}
         {remove && (
           <button type="button" disabled={busy || deleting.busy} onClick={askDeleteFile}>
             Delete file
@@ -127,7 +164,20 @@ export const OpenFromLibrary = ({
         )}
         <CloseButton>Cancel</CloseButton>
       </div>
-      {queued && <p role="status">{queued}</p>}
+      {notice && <p role="status">{notice}</p>}
+      {move && selected && moveTo !== null && (
+        <ConfirmDialog
+          title="Move to another directory"
+          confirmLabel="Move"
+          onConfirm={() => confirmMove(move, selected, moveTo)}
+          onCancel={() => setMoveTo(null)}
+        >
+          <p>
+            Move {selected} out of {directoryLabel(directory)} into:
+          </p>
+          <DirectorySelect directories={otherDirectories} value={moveTo} onChange={setMoveTo} />
+        </ConfirmDialog>
+      )}
       {remove && doomed && (
         <ConfirmDialog
           title="Delete from the library"

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "post-api-files-gcode-move.request",
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "\"<directory>/<file name>\"; directory \".\" is the library root."
+    },
+    "directory": {
+      "type": "string",
+      "description": "A directory of the library; \".\" is the top level."
+    }
+  },
+  "required": [
+    "path",
+    "directory"
+  ]
+}

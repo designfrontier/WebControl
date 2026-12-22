@@ -94,6 +94,34 @@ test("refuses to delete the loaded gcode, then deletes its directory once cleare
   await expect(page.getByRole("option", { name: "e2e_doomed" })).toHaveCount(0);
 });
 
+test("moves a gcode file into another directory", async ({ page, request, baseURL }) => {
+  await Promise.all(
+    ["e2e from", "e2e to"].map((name) => request.post("/api/files/gcode/directories", { data: { name } })),
+  );
+  const upload = await request.post("/uploadGCode", {
+    multipart: { selectedDirectory: "e2e_from", "file[]": gcode(["G21", "G0 X5 Y5"]) },
+  });
+  expect(upload.status()).toBe(200);
+  await resetMachine(baseURL!);
+
+  await page.goto("/files/open");
+  await waitForServer(page);
+  await page.getByLabel("Directory", { exact: true }).selectOption("e2e_from");
+  await page.getByRole("radio", { name: "e2e-part.nc" }).check();
+  await page.getByRole("button", { name: "Move file" }).click();
+  const dialog = page.getByRole("dialog", { name: "Move to another directory" });
+  await dialog.getByLabel("Directory").selectOption("e2e_to");
+  await dialog.getByRole("button", { name: "Move" }).click();
+
+  await expect(page.getByText("Moved e2e-part.nc to e2e_to.")).toBeVisible();
+  await expect(page.getByLabel("Directory", { exact: true })).toHaveValue("e2e_to");
+  await expect(page.getByRole("radio", { name: "e2e-part.nc" })).toBeChecked();
+  const library = await (await request.get("/api/files/gcode")).json();
+  expect(library.files).toContainEqual({ directory: "e2e_to", name: "e2e-part.nc" });
+  expect(library.files).not.toContainEqual({ directory: "e2e_from", name: "e2e-part.nc" });
+  await Promise.all(["e2e_from", "e2e_to"].map((path) => request.post("/api/files/gcode/delete", { data: { path } })));
+});
+
 test("blocks the whole page while gcode loads, through Escape, until the server answers", async ({ page }) => {
   await page.goto("/files/upload");
   await waitForServer(page);
