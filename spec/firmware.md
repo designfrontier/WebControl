@@ -257,14 +257,21 @@ build, which every WebControl build embeds beside 51.292. The compiler's output 
 source and packages built natively on macOS give a hex 6 bytes longer (SHA-256 8ffd2624...), the one first flashed on
 the owner's machine.
 
-51.31 (designfrontier/Firmware d395470 on branch `feed-hold`, to be tagged `v51.31`) adds a feed hold and lists
+51.31 (designfrontier/Firmware `v51.31` = d395470) adds a feed hold and lists
 `feed-hold` last in the capabilities line. Byte 0x0B is realtime, like `!` and `~`, and gets no reply: the planner
 slows along its path at `$47` to a stop, mid-move if need be (about 0.4 mm and 0.07 s from 800 mm/min at
 `$47=200`), keeping the queue, the ring, the line numbers and Z where they are, and the status report reads
 `<Pause,...>`. Lines still queue while held, but no `ok` may come for as long as the hold lasts. `~` accelerates back
 onto the planned profile from the point it stopped; `!` or any other stop ends the hold. Older builds trim a 0x0B
 between lines as whitespace. With no hold its motion is 51.30's tick for tick. `rust/firmware/build.sh <out> 51.31`
-builds it and `holey-51.31.sha256` pins it; it replaces 51.30 as the embedded planner image.
+builds it and `holey-51.31.sha256` pins it.
+
+51.31 kept the motors under PID for as long as a hold lasted, and at the 490 Hz PWM they whined. 51.32
+(designfrontier/Firmware `v51.32` = ef58764) lets them go `$9` ms after a hold stops, as at idle, and takes hold again
+on the first step after `~`; the encoders keep counting, so the PID brings the chains back to the setpoint. Its
+capabilities and serial protocol are 51.31's, and without a hold its motion is 51.31's tick for tick.
+`rust/firmware/build.sh <out> 51.32` builds it and `holey-51.32.sha256` pins it; it replaces 51.31 as the embedded
+planner image, and the upgrade offers it over 51.30 and 51.31.
 
 ## Implications
 
