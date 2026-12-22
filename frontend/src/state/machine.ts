@@ -376,19 +376,43 @@ export const selectProbing = (state: MachineState) => state.job.probing;
 export interface MachineStore {
   getState(): MachineState;
   dispatch(event: MachineEvent): void;
+  /**
+   * Applies `event` with every other one enqueued before the next frame, notifying once, so the backlog a browser
+   * delivers to a tab back from the background renders the latest state instead of replaying each sled position.
+   */
+  enqueue(event: MachineEvent): void;
   subscribe(listener: () => void): () => void;
 }
 
-export const createMachineStore = (initial: MachineState = initialMachineState): MachineStore => {
+/** Runs `flush` once, later. */
+export type ScheduleFlush = (flush: () => void) => void;
+
+const nextFrame: ScheduleFlush = (flush) => requestAnimationFrame(flush);
+
+export const createMachineStore = (
+  initial: MachineState = initialMachineState,
+  schedule: ScheduleFlush = nextFrame,
+): MachineStore => {
   let state = initial;
+  let queued: MachineEvent[] = [];
   const listeners = new Set<() => void>();
+  const apply = (events: MachineEvent[]) => {
+    const next = events.reduce(machineReducer, state);
+    if (next === state) return;
+    state = next;
+    listeners.forEach((listener) => listener());
+  };
+  const flush = (...after: MachineEvent[]) => {
+    const events = [...queued, ...after];
+    queued = [];
+    apply(events);
+  };
   return {
     getState: () => state,
-    dispatch: (event) => {
-      const next = machineReducer(state, event);
-      if (next === state) return;
-      state = next;
-      listeners.forEach((listener) => listener());
+    dispatch: (event) => flush(event),
+    enqueue: (event) => {
+      queued.push(event);
+      if (queued.length === 1) schedule(() => flush());
     },
     subscribe: (listener) => {
       listeners.add(listener);
